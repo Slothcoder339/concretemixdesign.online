@@ -13,7 +13,7 @@
     <header class="border-b border-slate-700 pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
       <div>
         <h1 class="text-2xl md:text-3xl font-bold text-sky-400">Concrete Mix Designer & Engine</h1>
-        <p class="text-xs md:text-sm text-slate-400">Multi-Phase Density, Admixture Dosage & Compressive Strength Simulator</p>
+        <p class="text-xs md:text-sm text-slate-400">Multi-Phase Density, Particle Packing Physics, Absorption & Admixture Strength Engine</p>
       </div>
       <div class="flex items-center gap-3">
         <button onclick="resetDefaults()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-3 py-2 rounded-lg transition">Reset Defaults</button>
@@ -31,7 +31,7 @@
           <h2 class="text-sm font-semibold text-sky-300 border-b border-slate-700 pb-2">Global Batch Parameters</h2>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div>
-              <label class="block text-slate-400 mb-1">Target $w/cm$ (Batch)</label>
+              <label class="block text-slate-400 mb-1">Target Gross w/cm</label>
               <input type="number" id="w_cm" value="0.26" step="0.01" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 focus:border-sky-500 outline-none" oninput="calculate()">
             </div>
             <div>
@@ -43,7 +43,7 @@
               <input type="number" id="bw_factor" value="0.23" step="0.01" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 focus:border-sky-500 outline-none" oninput="calculate()">
             </div>
             <div>
-              <label class="block text-slate-400 mb-1">Calibration Factor ($S_{cal}$)</label>
+              <label class="block text-slate-400 mb-1">Calibration Factor (S<sub>cal</sub>)</label>
               <input type="number" id="cal_factor" value="0.52" step="0.01" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 focus:border-sky-500 outline-none" oninput="calculate()">
             </div>
           </div>
@@ -52,19 +52,25 @@
         <!-- Dry Blend Ingredients Table -->
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
           <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-            <h2 class="text-sm font-semibold text-sky-300">Dry Ingredients & Fillers</h2>
-            <button onclick="addDryRow()" class="text-xs bg-slate-700 hover:bg-slate-600 text-sky-300 px-2.5 py-1 rounded transition">+ Add Material</button>
+            <div>
+              <h2 class="text-sm font-semibold text-sky-300">Dry Ingredients & Fillers</h2>
+              <p class="text-[11px] text-slate-400">Select material type to filter ingredients; includes D<sub>50</sub> particle size, absorption & crush strength</p>
+            </div>
+            <button onclick="addDryRow()" class="text-xs bg-slate-700 hover:bg-slate-600 text-sky-300 px-2.5 py-1 rounded transition">+ Add Dry Material</button>
           </div>
           
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead>
                 <tr class="text-slate-400 border-b border-slate-700">
-                  <th class="pb-2">Material / Product Name</th>
-                  <th class="pb-2 w-20">Weight %</th>
-                  <th class="pb-2 w-16">SG</th>
-                  <th class="pb-2 w-20">Crush (PSI)</th>
-                  <th class="pb-2 w-8 text-center">✕</th>
+                  <th class="pb-2 w-32">Material Type</th>
+                  <th class="pb-2">Product Name</th>
+                  <th class="pb-2 w-16">Weight %</th>
+                  <th class="pb-2 w-14">SG</th>
+                  <th class="pb-2 w-16">Abs. %</th>
+                  <th class="pb-2 w-16">D<sub>50</sub> (&mu;m)</th>
+                  <th class="pb-2 w-16">Crush (PSI)</th>
+                  <th class="pb-2 w-6 text-center">&#x2715;</th>
                 </tr>
               </thead>
               <tbody id="dry_table_body" class="divide-y divide-slate-700/40">
@@ -72,7 +78,8 @@
               </tbody>
             </table>
           </div>
-          <div class="flex justify-end text-xs text-slate-400 pt-1">
+          <div class="flex justify-between text-xs text-slate-400 pt-1">
+            <span>Total Water Absorption: <strong id="out_tot_abs_wt" class="text-amber-400">0.00 lbs / 100 lbs dry</strong></span>
             <span>Total Dry Weight: <strong id="tot_blend_wt" class="text-sky-400">100.0%</strong></span>
           </div>
         </div>
@@ -82,7 +89,7 @@
           <div class="flex justify-between items-center border-b border-slate-700 pb-2">
             <div>
               <h2 class="text-sm font-semibold text-emerald-300">Chemical Admixtures</h2>
-              <p class="text-[11px] text-slate-400">Dosed per hundredweight of Cementitious Materials (cwt = 100 lbs CM)</p>
+              <p class="text-[11px] text-slate-400">Dosed per hundredweight of CM (cwt) — alters strength, air, dispersion, water & density</p>
             </div>
             <button onclick="addAdmixtureRow()" class="text-xs bg-slate-700 hover:bg-slate-600 text-emerald-300 px-2.5 py-1 rounded transition">+ Add Admixture</button>
           </div>
@@ -91,12 +98,13 @@
             <table class="w-full text-left text-xs">
               <thead>
                 <tr class="text-slate-400 border-b border-slate-700">
-                  <th class="pb-2">Admixture Name</th>
-                  <th class="pb-2 w-24">Dosage</th>
+                  <th class="pb-2 w-36">Admixture Type</th>
+                  <th class="pb-2">Product Name</th>
+                  <th class="pb-2 w-16">Dosage</th>
                   <th class="pb-2 w-20">Unit</th>
-                  <th class="pb-2 w-16">SG</th>
+                  <th class="pb-2 w-14">SG</th>
                   <th class="pb-2 w-16">Solids %</th>
-                  <th class="pb-2 w-8 text-center">✕</th>
+                  <th class="pb-2 w-6 text-center">&#x2715;</th>
                 </tr>
               </thead>
               <tbody id="adm_table_body" class="divide-y divide-slate-700/40">
@@ -108,7 +116,7 @@
 
       </div>
 
-      <!-- Right Column: Outputs & Calculations -->
+      <!-- Right Column: Outputs, Particle Packing & Diagnostics -->
       <div class="space-y-6">
         
         <!-- Key Performance Indicators -->
@@ -118,17 +126,17 @@
           <div class="space-y-3">
             <div class="bg-slate-900 p-3 rounded-lg flex justify-between items-center border border-slate-800">
               <span class="text-xs text-slate-400">Wet Plastic Density</span>
-              <span class="text-base font-bold text-emerald-400"><span id="out_wet_density">0.0</span> <span class="text-xs font-normal">lb/ft³</span></span>
+              <span class="text-base font-bold text-emerald-400"><span id="out_wet_density">0.0</span> <span class="text-xs font-normal">lb/ft&sup3;</span></span>
             </div>
 
             <div class="bg-slate-900 p-3 rounded-lg flex justify-between items-center border border-slate-800">
               <span class="text-xs text-slate-400">Cured Dry Density</span>
-              <span class="text-base font-bold text-sky-400"><span id="out_cured_density">0.0</span> <span class="text-xs font-normal">lb/ft³</span></span>
+              <span class="text-base font-bold text-sky-400"><span id="out_cured_density">0.0</span> <span class="text-xs font-normal">lb/ft&sup3;</span></span>
             </div>
 
             <div class="bg-slate-900 p-3 rounded-lg flex justify-between items-center border border-slate-800">
               <span class="text-xs text-slate-400">Oven-Dried Density</span>
-              <span class="text-base font-bold text-amber-400"><span id="out_oven_density">0.0</span> <span class="text-xs font-normal">lb/ft³</span></span>
+              <span class="text-base font-bold text-amber-400"><span id="out_oven_density">0.0</span> <span class="text-xs font-normal">lb/ft&sup3;</span></span>
             </div>
 
             <div class="bg-slate-900 p-4 rounded-lg flex justify-between items-center border border-sky-500/40 shadow-lg">
@@ -141,33 +149,77 @@
           </div>
         </div>
 
-        <!-- Diagnostic Parameters -->
-        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2.5 text-xs">
-          <h3 class="font-semibold text-slate-300 border-b border-slate-700 pb-2">Mix Diagnostics & Admixture Impact</h3>
+        <!-- Particle Packing & Void Analysis Card -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-indigo-500/40 space-y-3 text-xs">
+          <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+            <h3 class="font-semibold text-indigo-300">Particle Packing & Void Analysis</h3>
+            <span id="pack_badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">Optimal</span>
+          </div>
+
+          <!-- Packing Density Progress Bar -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-slate-300">
+              <span>Multi-Modal Solid Packing (&Phi;<sub>max</sub>):</span>
+              <strong id="out_pack_density" class="text-indigo-300">0.0%</strong>
+            </div>
+            <div class="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-700">
+              <div id="pack_progress_bar" class="bg-indigo-500 h-full transition-all duration-300" style="width: 75%"></div>
+            </div>
+          </div>
+
+          <div class="flex justify-between text-slate-400 pt-1">
+            <span>Interstitial Dry Void Fraction:</span>
+            <strong id="out_void_frac" class="text-slate-200">0.0%</strong>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Size Distribution Span (D<sub>90</sub>/D<sub>10</sub>):</span>
+            <strong id="out_size_span" class="text-slate-200">0.0x</strong>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Excess Fluid / Paste Margin:</span>
+            <strong id="out_excess_paste" class="text-emerald-300">+0.0%</strong>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Packing Strength Multiplier (K<sub>pack</sub>):</span>
+            <strong id="out_k_pack" class="text-indigo-300">1.000</strong>
+          </div>
+        </div>
+
+        <!-- Comprehensive Diagnostics & Factors -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2 text-xs">
+          <h3 class="font-semibold text-slate-300 border-b border-slate-700 pb-2">Mix Diagnostics & Factor Mechanics</h3>
           
           <div class="flex justify-between text-slate-400">
             <span>Total Air Content (Base + AEA):</span>
             <strong id="out_tot_air" class="text-emerald-300">0.0%</strong>
           </div>
           <div class="flex justify-between text-slate-400">
-            <span>Net $w/cm$ (incl. Liquid Admixtures):</span>
+            <span>Gross w/cm:</span>
+            <strong id="out_gross_wcm" class="text-slate-300">0.000</strong>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Net Effective Free w/cm:</span>
             <strong id="out_net_wcm" class="text-sky-300">0.000</strong>
           </div>
           <div class="flex justify-between text-slate-400">
-            <span>Agg Strength Factor ($K_{agg}$):</span>
+            <span>Agg Strength Factor (K<sub>agg</sub>):</span>
             <strong id="out_k_agg" class="text-slate-200">1.000</strong>
           </div>
           <div class="flex justify-between text-slate-400">
-            <span>Air Void Factor ($K_{air}$):</span>
+            <span>Air Void Factor (K<sub>air</sub>):</span>
             <strong id="out_k_air" class="text-slate-200">1.000</strong>
           </div>
           <div class="flex justify-between text-slate-400">
-            <span>Polymer Reinforcement ($K_{poly}$):</span>
+            <span>Dispersion / PCE Factor (K<sub>disp</sub>):</span>
+            <strong id="out_k_disp" class="text-slate-200">1.000</strong>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Polymer Reinforcement (K<sub>poly</sub>):</span>
             <strong id="out_k_poly" class="text-slate-200">1.000</strong>
           </div>
           <div class="flex justify-between text-slate-400">
-            <span>Dispersion Efficiency ($K_{disp}$):</span>
-            <strong id="out_k_disp" class="text-slate-200">1.000</strong>
+            <span>Accelerator Kinetic Factor (K<sub>acc</sub>):</span>
+            <strong id="out_k_acc" class="text-slate-200">1.000</strong>
           </div>
         </div>
 
@@ -176,191 +228,44 @@
     </div>
   </div>
 
+  <!-- Load External Materials Library -->
+  <script src="materials.js"></script>
+
   <script>
-    // Category Label Definitions
-    const DRY_CATEGORIES = {
-      "cements": "Cements & SCM Binders",
-      "microspheres": "3M Glass Microspheres",
-      "poraver": "Poraver Expanded Glass",
-      "other_spheres": "Other Hollow Spheres & Fillers",
-      "aggregates": "Aggregates & Sands",
-      "fibers": "Reinforcement Fibers"
-    };
-
-    const ADM_CATEGORIES = {
-      "air_entrainer": "Air Entrainers (AEA)",
-      "superplasticizer": "High-Range Water Reducers (PCE)",
-      "water_reducer": "Mid & Low Range Water Reducers",
-      "retarder": "Set Retarders & Stabilizers",
-      "accelerator": "Accelerators",
-      "polymer": "Polymer Modifiers (Acrylic / Latex / VAE)",
-      "vma": "Viscosity Modifiers (VMA)"
-    };
-
-    // Expanded Dry Materials Database
-    const DB = {
-      // Binders & SCMs
-      "type_i_ii_cement": { name: "Type I/II Portland Cement", category: "cements", sg: 3.15, is_cm: true, efficiency: 1.00, crush: 6000 },
-      "type_iii_cement": { name: "Type III High-Early Cement", category: "cements", sg: 3.15, is_cm: true, efficiency: 1.08, crush: 7000 },
-      "type_il_cement": { name: "Type IL Limestone Cement", category: "cements", sg: 3.12, is_cm: true, efficiency: 0.98, crush: 5800 },
-      "cts_komponent": { name: "CTS Komponent / Rapid Set", category: "cements", sg: 2.87, is_cm: true, efficiency: 1.05, crush: 6500 },
-      "csa_cement": { name: "CSA Cement (Belitic Calcium Sulfoaluminate)", category: "cements", sg: 2.98, is_cm: true, efficiency: 1.10, crush: 7200 },
-      "fondu_cac": { name: "Calcium Aluminate Cement (Fondu)", category: "cements", sg: 3.22, is_cm: true, efficiency: 1.15, crush: 8000 },
-      "ggbfs_slag": { name: "GGBFS Slag Grade 100/120", category: "cements", sg: 2.90, is_cm: true, efficiency: 0.88, crush: 5500 },
-      "metakaolin": { name: "Metakaolin (PowerPozz)", category: "cements", sg: 2.60, is_cm: true, efficiency: 1.35, crush: 8000 },
-      "silica_fume": { name: "Silica Fume (Force 10,000 / Elkem)", category: "cements", sg: 2.20, is_cm: true, efficiency: 1.45, crush: 9500 },
-      "fly_ash_f": { name: "Fly Ash (Class F)", category: "cements", sg: 2.45, is_cm: true, efficiency: 0.72, crush: 5000 },
-      "fly_ash_c": { name: "Fly Ash (Class C)", category: "cements", sg: 2.65, is_cm: true, efficiency: 0.85, crush: 5500 },
-      "pumice_pozzolan": { name: "Pumice Pozzolan (Hess VP-8)", category: "cements", sg: 2.35, is_cm: true, efficiency: 1.10, crush: 6000 },
-      "rice_husk_ash": { name: "Rice Husk Ash (Amorphous Silica)", category: "cements", sg: 2.10, is_cm: true, efficiency: 1.25, crush: 6200 },
-
-      // 3M Glass Bubbles Product Line
-      "3m_k1": { name: "3M Glass Bubbles K1", category: "microspheres", sg: 0.125, is_cm: false, crush: 250 },
-      "3m_k15": { name: "3M Glass Bubbles K15", category: "microspheres", sg: 0.15, is_cm: false, crush: 300 },
-      "3m_k20": { name: "3M Glass Bubbles K20", category: "microspheres", sg: 0.20, is_cm: false, crush: 500 },
-      "3m_k25": { name: "3M Glass Bubbles K25", category: "microspheres", sg: 0.25, is_cm: false, crush: 750 },
-      "3m_k37": { name: "3M Glass Bubbles K37", category: "microspheres", sg: 0.37, is_cm: false, crush: 3000 },
-      "3m_k46": { name: "3M Glass Bubbles K46", category: "microspheres", sg: 0.46, is_cm: false, crush: 6000 },
-      "3m_s15": { name: "3M Glass Bubbles S15", category: "microspheres", sg: 0.15, is_cm: false, crush: 300 },
-      "3m_s22": { name: "3M Glass Bubbles S22", category: "microspheres", sg: 0.22, is_cm: false, crush: 400 },
-      "3m_s32": { name: "3M Glass Bubbles S32", category: "microspheres", sg: 0.32, is_cm: false, crush: 2000 },
-      "3m_s38": { name: "3M Glass Bubbles S38", category: "microspheres", sg: 0.38, is_cm: false, crush: 4000 },
-      "3m_s60": { name: "3M Glass Bubbles S60", category: "microspheres", sg: 0.60, is_cm: false, crush: 10000 },
-      "3m_im16k": { name: "3M Glass Bubbles iM16K", category: "microspheres", sg: 0.46, is_cm: false, crush: 16000 },
-      "3m_im30k": { name: "3M Glass Bubbles iM30K", category: "microspheres", sg: 0.60, is_cm: false, crush: 28000 },
-
-      // Poraver Expanded Glass Grades
-      "poraver_01_03": { name: "Poraver 0.1 - 0.3mm", category: "poraver", sg: 0.53, is_cm: false, crush: 580 },
-      "poraver_025_05": { name: "Poraver 0.25 - 0.5mm", category: "poraver", sg: 0.50, is_cm: false, crush: 450 },
-      "poraver_05_1": { name: "Poraver 0.5 - 1.0mm", category: "poraver", sg: 0.50, is_cm: false, crush: 300 },
-      "poraver_1_2": { name: "Poraver 1.0 - 2.0mm", category: "poraver", sg: 0.35, is_cm: false, crush: 260 },
-      "poraver_2_4": { name: "Poraver 2.0 - 4.0mm", category: "poraver", sg: 0.32, is_cm: false, crush: 230 },
-
-      // Other Hollow Spheres & Lightweight Fillers
-      "fgw_bubbles": { name: "Fiberglass Warehouse Bubbles", category: "other_spheres", sg: 0.15, is_cm: false, crush: 250 },
-      "qcel_6014": { name: "Potters Q-CEL 6014", category: "other_spheres", sg: 0.14, is_cm: false, crush: 250 },
-      "sphericel_110p8": { name: "Potters Sphericel 110P8", category: "other_spheres", sg: 1.10, is_cm: false, crush: 10000 },
-      "cenospheres_std": { name: "Cenospheres (Standard)", category: "other_spheres", sg: 0.85, is_cm: false, crush: 2000 },
-      "cenospheres_white": { name: "White High-Strength Cenospheres", category: "other_spheres", sg: 0.92, is_cm: false, crush: 3500 },
-      "fillite_300": { name: "Fillite 300 Hollow Spheres", category: "other_spheres", sg: 0.70, is_cm: false, crush: 1500 },
-      "fillite_500": { name: "Fillite 500 Fine Spheres", category: "other_spheres", sg: 0.75, is_cm: false, crush: 2000 },
-      "expanded_perlite": { name: "Expanded Perlite (Coarse)", category: "other_spheres", sg: 0.15, is_cm: false, crush: 100 },
-      "vermiculite": { name: "Exfoliated Vermiculite", category: "other_spheres", sg: 0.13, is_cm: false, crush: 50 },
-      "eps_beads": { name: "EPS Micro-beads (Neopor)", category: "other_spheres", sg: 0.025, is_cm: false, crush: 15 },
-
-      // Aggregates & Fine Sands
-      "masonry_sand": { name: "Concrete Masonry Sand", category: "aggregates", sg: 2.65, is_cm: false, crush: 8000 },
-      "silica_sand_3050": { name: "Silica Sand (30/50 mesh)", category: "aggregates", sg: 2.65, is_cm: false, crush: 8500 },
-      "quartz_flour_200": { name: "Quartz Flour (200 mesh)", category: "aggregates", sg: 2.65, is_cm: false, crush: 9000 },
-      "expanded_shale": { name: "Expanded Shale / Clay Aggregate", category: "aggregates", sg: 1.45, is_cm: false, crush: 2200 },
-      "pumice_coarse": { name: "Coarse Pumice Aggregate", category: "aggregates", sg: 1.20, is_cm: false, crush: 1200 },
-
-      // Fibers
-      "poly_micro_fiber": { name: "Polypropylene Micro-Fiber 1/2\"", category: "fibers", sg: 0.91, is_cm: false, crush: 12000 },
-      "forta_ferro": { name: "Forta-Ferro Synthetic Fiber", category: "fibers", sg: 0.91, is_cm: false, crush: 15000 },
-      "ar_glass_fibers": { name: "AR-Glass Chopped Strands (12mm)", category: "fibers", sg: 2.68, is_cm: false, crush: 25000 },
-      "ar_glass_19mm": { name: "AR-Glass Chopped Strands (19mm)", category: "fibers", sg: 2.68, is_cm: false, crush: 25000 },
-      "pva_recs15": { name: "Kuraray PVA Fibers RECS15", category: "fibers", sg: 1.30, is_cm: false, crush: 20000 },
-      "pva_recs100": { name: "Kuraray PVA Fibers RECS100", category: "fibers", sg: 1.30, is_cm: false, crush: 22000 },
-      "basalt_fibers": { name: "Chopped Basalt Fibers (12mm)", category: "fibers", sg: 2.70, is_cm: false, crush: 30000 },
-      "steel_fibers_micro": { name: "Micro Steel Fibers (Dramix)", category: "fibers", sg: 7.85, is_cm: false, crush: 40000 }
-    };
-
-    // Expanded Multi-Brand Admixture Database
-    const ADM_DB = {
-      // Air Entrainers
-      "masterair_ae_90": { name: "MasterAir AE 90 (Master Builders)", category: "air_entrainer", type: "air_entrainer", sg: 1.01, solids: 12.0, default_unit: "floz_cwt", default_dose: 1.0 },
-      "sika_aer": { name: "Sika AER (Sika Air-Entrainer)", category: "air_entrainer", type: "air_entrainer", sg: 1.01, solids: 10.0, default_unit: "floz_cwt", default_dose: 0.8 },
-      "gcp_daravair_1000": { name: "Daravair 1000 (GCP Applied Tech)", category: "air_entrainer", type: "air_entrainer", sg: 1.02, solids: 14.0, default_unit: "floz_cwt", default_dose: 1.2 },
-      "euclid_air_mix": { name: "Air-Mix (Euclid Chemical)", category: "air_entrainer", type: "air_entrainer", sg: 1.01, solids: 11.0, default_unit: "floz_cwt", default_dose: 1.0 },
-
-      // High-Range Water Reducers (Superplasticizers / PCE)
-      "masterglenium_7500": { name: "MasterGlenium 7500 (MBCC PCE)", category: "superplasticizer", type: "superplasticizer", sg: 1.08, solids: 40.0, default_unit: "floz_cwt", default_dose: 6.0 },
-      "sikavisccrete_2100": { name: "SikaViscoCrete 2100 (Sika PCE)", category: "superplasticizer", type: "superplasticizer", sg: 1.08, solids: 35.0, default_unit: "floz_cwt", default_dose: 5.0 },
-      "gcp_adva_198": { name: "ADVA 198 (GCP Applied Tech PCE)", category: "superplasticizer", type: "superplasticizer", sg: 1.06, solids: 32.0, default_unit: "floz_cwt", default_dose: 5.5 },
-      "euclid_plastol_6400": { name: "Plastol 6400 (Euclid Chemical PCE)", category: "superplasticizer", type: "superplasticizer", sg: 1.07, solids: 34.0, default_unit: "floz_cwt", default_dose: 6.0 },
-      "br_water_reducer_310": { name: "Buddy Rhodes WR 310 (PCE Powder)", category: "superplasticizer", type: "superplasticizer", sg: 1.25, solids: 100.0, default_unit: "pct_cwt", default_dose: 0.25 },
-
-      // Mid & Low Range Water Reducers
-      "masterpolyheed_997": { name: "MasterPolyHeed 997 (Mid-Range)", category: "water_reducer", type: "superplasticizer", sg: 1.05, solids: 28.0, default_unit: "floz_cwt", default_dose: 5.0 },
-      "sikaplast_200": { name: "SikaPlast 200 (Mid-Range WR)", category: "water_reducer", type: "superplasticizer", sg: 1.05, solids: 25.0, default_unit: "floz_cwt", default_dose: 4.5 },
-
-      // Set Retarders & Hydration Stabilizers
-      "masterset_delvo": { name: "MasterSet DELVO (Stabilizer)", category: "retarder", type: "retarder", sg: 1.16, solids: 30.0, default_unit: "floz_cwt", default_dose: 3.0 },
-      "sika_retarder": { name: "Sika Retarder 25", category: "retarder", type: "retarder", sg: 1.15, solids: 28.0, default_unit: "floz_cwt", default_dose: 2.5 },
-      "citric_acid": { name: "Citric Acid (Retarder Powder)", category: "retarder", type: "retarder", sg: 1.66, solids: 100.0, default_unit: "pct_cwt", default_dose: 0.10 },
-
-      // Accelerators
-      "masterset_ac_534": { name: "MasterSet AC 534 (Non-Chloride)", category: "accelerator", type: "accelerator", sg: 1.30, solids: 45.0, default_unit: "floz_cwt", default_dose: 12.0 },
-      "sikaset_nc": { name: "SikaSet NC (Accelerator)", category: "accelerator", type: "accelerator", sg: 1.28, solids: 42.0, default_unit: "floz_cwt", default_dose: 10.0 },
-
-      // Polymers
-      "forton_vf_774": { name: "Forton VF-774 Polymer (Acrylic Liquid)", category: "polymer", type: "polymer", sg: 1.06, solids: 51.0, default_unit: "pct_cwt", default_dose: 6.0 },
-      "sikalatex_r": { name: "SikaLatex R (Acrylic Bonding Liquid)", category: "polymer", type: "polymer", sg: 1.04, solids: 47.0, default_unit: "pct_cwt", default_dose: 5.0 },
-      "elotex_vae_powder": { name: "Elotex VAE Redispersible Powder", category: "polymer", type: "polymer", sg: 1.15, solids: 100.0, default_unit: "pct_cwt", default_dose: 3.0 },
-
-      // Viscosity Modifiers
-      "mastermatrix_33": { name: "MasterMatrix 33 (VMA)", category: "vma", type: "generic", sg: 1.01, solids: 15.0, default_unit: "floz_cwt", default_dose: 4.0 },
-      "sika_stabilizer_4r": { name: "Sika Stabilizer 4R (VMA)", category: "vma", type: "generic", sg: 1.02, solids: 18.0, default_unit: "floz_cwt", default_dose: 3.5 }
-    };
-
-    // Initial Dry Blend State
+    // Initial Recipe State
     let dryBlendRows = [
-      { id: "type_il_cement", pct: 24.0, sg: 3.12, crush: 5800 },
-      { id: "cts_komponent", pct: 4.5, sg: 2.87, crush: 6500 },
-      { id: "ggbfs_slag", pct: 15.0, sg: 2.90, crush: 5500 },
-      { id: "metakaolin", pct: 10.0, sg: 2.60, crush: 8000 },
-      { id: "silica_fume", pct: 12.5, sg: 2.20, crush: 9500 },
-      { id: "fly_ash_f", pct: 7.5, sg: 2.45, crush: 5000 },
-      { id: "3m_k20", pct: 5.0, sg: 0.20, crush: 500 },
-      { id: "cenospheres_std", pct: 3.25, sg: 0.85, crush: 2000 },
-      { id: "poraver_05_1", pct: 11.7, sg: 0.50, crush: 300 },
-      { id: "poraver_2_4", pct: 6.3, sg: 0.32, crush: 230 },
-      { id: "forta_ferro", pct: 0.10, sg: 0.91, crush: 15000 },
-      { id: "ar_glass_fibers", pct: 0.25, sg: 2.68, crush: 25000 }
+      { matType: "cm", id: "type_il_cement", pct: 24.0, sg: 3.12, abs: 0.0, d50: 13.5, crush: 5800 },
+      { matType: "cm", id: "cts_komponent", pct: 4.5, sg: 2.87, abs: 0.0, d50: 12.0, crush: 6500 },
+      { matType: "cm", id: "ggbfs_slag", pct: 15.0, sg: 2.90, abs: 0.0, d50: 11.5, crush: 5500 },
+      { matType: "cm", id: "metakaolin", pct: 10.0, sg: 2.60, abs: 0.5, d50: 1.8, crush: 8000 },
+      { matType: "cm", id: "silica_fume", pct: 12.5, sg: 2.20, abs: 1.0, d50: 0.15, crush: 9500 },
+      { matType: "cm", id: "fly_ash_f", pct: 7.5, sg: 2.45, abs: 0.2, d50: 18.0, crush: 5000 },
+      { matType: "aggregate", id: "3m_k20", pct: 5.0, sg: 0.20, abs: 0.2, d50: 55.0, crush: 500 },
+      { matType: "aggregate", id: "cenospheres_std", pct: 3.25, sg: 0.85, abs: 2.0, d50: 110.0, crush: 2000 },
+      { matType: "aggregate", id: "poraver_05_1", pct: 11.7, sg: 0.50, abs: 9.0, d50: 750.0, crush: 300 },
+      { matType: "aggregate", id: "poraver_2_4", pct: 6.3, sg: 0.32, abs: 10.5, d50: 3000.0, crush: 230 },
+      { matType: "fiber", id: "forta_ferro", pct: 0.10, sg: 0.91, abs: 0.0, d50: 500.0, crush: 15000 },
+      { matType: "fiber", id: "ar_glass_fibers", pct: 0.25, sg: 2.68, abs: 0.1, d50: 15.0, crush: 25000 }
     ];
 
-    // Initial Admixtures State
     let admixtureRows = [
-      { id: "masterglenium_7500", dose: 8.0, unit: "floz_cwt", sg: 1.08, solids: 40.0 },
-      { id: "masterair_ae_90", dose: 0.8, unit: "floz_cwt", sg: 1.01, solids: 12.0 },
-      { id: "forton_vf_774", dose: 5.0, unit: "pct_cwt", sg: 1.06, solids: 51.0 }
+      { admType: "superplasticizer", id: "masterglenium_7500", dose: 6.0, unit: "floz_cwt", sg: 1.08, solids: 40.0 },
+      { admType: "air_entrainer", id: "masterair_ae_90", dose: 0.8, unit: "floz_cwt", sg: 1.01, solids: 12.0 },
+      { admType: "polymer", id: "forton_vf_774", dose: 5.0, unit: "pct_cwt", sg: 1.06, solids: 51.0 }
     ];
 
     function resetDefaults() {
       location.reload();
     }
 
-    // Helper: Build Grouped Dropdown for Dry Materials
-    function buildDrySelectHTML(selectedId) {
-      let html = '';
-      for (const [catKey, catLabel] of Object.entries(DRY_CATEGORIES)) {
-        html += `<optgroup label="${catLabel}">`;
-        for (const [key, item] of Object.entries(DB)) {
-          if (item.category === catKey) {
-            let sel = key === selectedId ? 'selected' : '';
-            html += `<option value="${key}" ${sel}>${item.name}</option>`;
-          }
-        }
-        html += `</optgroup>`;
-      }
-      return html;
+    function getProductsForDryType(typeKey) {
+      if (typeof DRY_MATERIALS_DB === 'undefined') return [];
+      return Object.keys(DRY_MATERIALS_DB).filter(k => DRY_MATERIALS_DB[k].type === typeKey);
     }
 
-    // Helper: Build Grouped Dropdown for Admixtures
-    function buildAdmSelectHTML(selectedId) {
-      let html = '';
-      for (const [catKey, catLabel] of Object.entries(ADM_CATEGORIES)) {
-        html += `<optgroup label="${catLabel}">`;
-        for (const [key, item] of Object.entries(ADM_DB)) {
-          if (item.category === catKey) {
-            let sel = key === selectedId ? 'selected' : '';
-            html += `<option value="${key}" ${sel}>${item.name}</option>`;
-          }
-        }
-        html += `</optgroup>`;
-      }
-      return html;
+    function getProductsForAdmType(typeKey) {
+      if (typeof ADMIXTURES_DB === 'undefined') return [];
+      return Object.keys(ADMIXTURES_DB).filter(k => ADMIXTURES_DB[k].type === typeKey);
     }
 
     function renderDryTable() {
@@ -370,12 +275,29 @@
 
       dryBlendRows.forEach((row, idx) => {
         totPct += parseFloat(row.pct || 0);
+        
+        let validProducts = getProductsForDryType(row.matType);
+        if (validProducts.length > 0 && !validProducts.includes(row.id)) {
+          let firstId = validProducts[0];
+          let info = DRY_MATERIALS_DB[firstId];
+          row.id = firstId;
+          row.sg = info.sg;
+          row.abs = info.absorption;
+          row.d50 = info.d50;
+          row.crush = info.crush;
+        }
+
         const tr = document.createElement("tr");
         tr.className = "py-1 border-b border-slate-700/30 hover:bg-slate-800/50";
         tr.innerHTML = `
           <td class="py-1.5 pr-2">
-            <select onchange="updateDryMat(${idx}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs focus:border-sky-500 outline-none">
-              ${buildDrySelectHTML(row.id)}
+            <select onchange="onDryTypeChange(${idx}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-sky-300 font-medium focus:border-sky-500 outline-none">
+              ${Object.keys(DRY_TYPE_LABELS).map(k => `<option value="${k}" ${k === row.matType ? 'selected' : ''}>${DRY_TYPE_LABELS[k]}</option>`).join('')}
+            </select>
+          </td>
+          <td class="py-1.5 pr-2">
+            <select onchange="onDryProductChange(${idx}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs focus:border-sky-500 outline-none">
+              ${validProducts.map(k => `<option value="${k}" ${k === row.id ? 'selected' : ''}>${DRY_MATERIALS_DB[k].name}</option>`).join('')}
             </select>
           </td>
           <td class="py-1.5 pr-2">
@@ -385,10 +307,16 @@
             <input type="number" step="0.01" value="${row.sg}" oninput="updateDryVal(${idx}, 'sg', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 focus:border-sky-500 outline-none">
           </td>
           <td class="py-1.5 pr-2">
+            <input type="number" step="0.1" value="${row.abs}" oninput="updateDryVal(${idx}, 'abs', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-amber-300 focus:border-sky-500 outline-none">
+          </td>
+          <td class="py-1.5 pr-2">
+            <input type="number" step="0.1" value="${row.d50}" oninput="updateDryVal(${idx}, 'd50', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-indigo-300 focus:border-sky-500 outline-none">
+          </td>
+          <td class="py-1.5 pr-2">
             <input type="number" step="10" value="${row.crush}" oninput="updateDryVal(${idx}, 'crush', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 focus:border-sky-500 outline-none">
           </td>
           <td class="py-1.5 text-center">
-            <button onclick="removeDryRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">✕</button>
+            <button onclick="removeDryRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&#x2715;</button>
           </td>
         `;
         tbody.appendChild(tr);
@@ -403,12 +331,28 @@
       tbody.innerHTML = "";
 
       admixtureRows.forEach((row, idx) => {
+        let validProducts = getProductsForAdmType(row.admType);
+        if (validProducts.length > 0 && !validProducts.includes(row.id)) {
+          let firstId = validProducts[0];
+          let info = ADMIXTURES_DB[firstId];
+          row.id = firstId;
+          row.sg = info.sg;
+          row.solids = info.solids;
+          row.unit = info.default_unit;
+          row.dose = info.default_dose;
+        }
+
         const tr = document.createElement("tr");
         tr.className = "py-1 border-b border-slate-700/30 hover:bg-slate-800/50";
         tr.innerHTML = `
           <td class="py-1.5 pr-2">
-            <select onchange="updateAdmMat(${idx}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs focus:border-emerald-500 outline-none">
-              ${buildAdmSelectHTML(row.id)}
+            <select onchange="onAdmTypeChange(${idx}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-emerald-300 font-medium focus:border-emerald-500 outline-none">
+              ${Object.keys(ADM_TYPE_LABELS).map(k => `<option value="${k}" ${k === row.admType ? 'selected' : ''}>${ADM_TYPE_LABELS[k]}</option>`).join('')}
+            </select>
+          </td>
+          <td class="py-1.5 pr-2">
+            <select onchange="onAdmProductChange(${idx}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs focus:border-emerald-500 outline-none">
+              ${validProducts.map(k => `<option value="${k}" ${k === row.id ? 'selected' : ''}>${ADMIXTURES_DB[k].name}</option>`).join('')}
             </select>
           </td>
           <td class="py-1.5 pr-2">
@@ -427,7 +371,7 @@
             <input type="number" step="0.1" value="${row.solids}" oninput="updateAdmVal(${idx}, 'solids', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 focus:border-emerald-500 outline-none">
           </td>
           <td class="py-1.5 text-center">
-            <button onclick="removeAdmRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">✕</button>
+            <button onclick="removeAdmRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&#x2715;</button>
           </td>
         `;
         tbody.appendChild(tr);
@@ -436,20 +380,42 @@
       calculate();
     }
 
-    function updateDryMat(idx, matId) {
+    function onDryTypeChange(idx, newType) {
+      dryBlendRows[idx].matType = newType;
+      let available = getProductsForDryType(newType);
+      if (available.length > 0) {
+        let firstMat = available[0];
+        let info = DRY_MATERIALS_DB[firstMat];
+        dryBlendRows[idx].id = firstMat;
+        dryBlendRows[idx].sg = info.sg;
+        dryBlendRows[idx].abs = info.absorption;
+        dryBlendRows[idx].d50 = info.d50;
+        dryBlendRows[idx].crush = info.crush;
+      }
+      renderDryTable();
+    }
+
+    function onDryProductChange(idx, matId) {
+      let info = DRY_MATERIALS_DB[matId];
       dryBlendRows[idx].id = matId;
-      dryBlendRows[idx].sg = DB[matId].sg;
-      dryBlendRows[idx].crush = DB[matId].crush;
+      dryBlendRows[idx].sg = info.sg;
+      dryBlendRows[idx].abs = info.absorption;
+      dryBlendRows[idx].d50 = info.d50;
+      dryBlendRows[idx].crush = info.crush;
       renderDryTable();
     }
 
     function updateDryVal(idx, key, val) {
       dryBlendRows[idx][key] = parseFloat(val) || 0;
+      if (key === 'pct') {
+        let totPct = dryBlendRows.reduce((a, b) => a + (parseFloat(b.pct) || 0), 0);
+        document.getElementById("tot_blend_wt").innerText = totPct.toFixed(2) + "%";
+      }
       calculate();
     }
 
     function addDryRow() {
-      dryBlendRows.push({ id: "3m_k37", pct: 1.0, sg: 0.37, crush: 3000 });
+      dryBlendRows.push({ matType: "aggregate", id: "3m_k37", pct: 1.0, sg: 0.37, abs: 0.1, d50: 45.0, crush: 3000 });
       renderDryTable();
     }
 
@@ -458,8 +424,23 @@
       renderDryTable();
     }
 
-    function updateAdmMat(idx, matId) {
-      let info = ADM_DB[matId];
+    function onAdmTypeChange(idx, newType) {
+      admixtureRows[idx].admType = newType;
+      let available = getProductsForAdmType(newType);
+      if (available.length > 0) {
+        let firstMat = available[0];
+        let info = ADMIXTURES_DB[firstMat];
+        admixtureRows[idx].id = firstMat;
+        admixtureRows[idx].sg = info.sg;
+        admixtureRows[idx].solids = info.solids;
+        admixtureRows[idx].unit = info.default_unit;
+        admixtureRows[idx].dose = info.default_dose;
+      }
+      renderAdmTable();
+    }
+
+    function onAdmProductChange(idx, matId) {
+      let info = ADMIXTURES_DB[matId];
       admixtureRows[idx].id = matId;
       admixtureRows[idx].sg = info.sg;
       admixtureRows[idx].solids = info.solids;
@@ -474,7 +455,7 @@
     }
 
     function addAdmixtureRow() {
-      admixtureRows.push({ id: "masterglenium_7500", dose: 4.0, unit: "floz_cwt", sg: 1.08, solids: 40.0 });
+      admixtureRows.push({ admType: "superplasticizer", id: "masterglenium_7500", dose: 4.0, unit: "floz_cwt", sg: 1.08, solids: 40.0 });
       renderAdmTable();
     }
 
@@ -483,8 +464,69 @@
       renderAdmTable();
     }
 
+    // Multi-Modal Particle Packing Engine (Linear Packing Density / Toufar-Andreasen Model)
+    function computeParticlePacking(particles, tot_dry_vol, liquid_and_air_vol, pce_bonus) {
+      if (particles.length === 0 || tot_dry_vol <= 0) {
+        return { maxPacking: 0.62, voidFrac: 0.38, span: 1.0, excessPastePct: 0, kPack: 1.0 };
+      }
+
+      // Sort particles from finest (smallest d50) to coarsest (largest d50)
+      let sorted = [...particles].sort((a, b) => a.d50 - b.d50);
+      let dMin = Math.max(0.05, sorted[0].d50);
+      let dMax = Math.max(dMin, sorted[sorted.length - 1].d50);
+      let span = dMax / dMin;
+
+      // Calculate volume-weighted base mono-disperse packing
+      let basePhi = 0;
+      sorted.forEach(p => {
+        p.volFrac = p.vol / tot_dry_vol;
+        basePhi += p.volFrac * p.phi;
+      });
+
+      // Pairwise interaction (wall effect & loosening effect between fine and coarse grains)
+      let interactionGain = 0;
+      for (let i = 0; i < sorted.length; i++) {
+        for (let j = i + 1; j < sorted.length; j++) {
+          let fine = sorted[i];
+          let coarse = sorted[j];
+          let ratio = fine.d50 / coarse.d50; // < 1.0
+          if (ratio < 0.75) {
+            // Fines fit inside coarse interstices without disrupting matrix
+            let efficiency = Math.pow(1.0 - ratio, 1.4);
+            let pairWeight = 4.0 * fine.volFrac * coarse.volFrac;
+            interactionGain += 0.24 * efficiency * pairWeight;
+          }
+        }
+      }
+
+      // PCE superplasticizer deflocculates fine cement/silica fume particles, boosting packing
+      let deflocculationBoost = Math.min(0.045, pce_bonus * 0.004);
+      let maxPacking = Math.min(0.88, basePhi + interactionGain + deflocculationBoost);
+      let voidFrac = 1.0 - maxPacking;
+
+      // Required fluid/paste volume to fill interstitial voids
+      let requiredVoidVol = tot_dry_vol * (voidFrac / maxPacking);
+      let excessVol = liquid_and_air_vol - requiredVoidVol;
+      let excessPastePct = (excessVol / tot_dry_vol) * 100.0;
+
+      // Packing strength factor: baseline reference packing is 0.70
+      let kPack = 1.0 + ((maxPacking - 0.70) * 0.85);
+      if (excessPastePct < -3.0) {
+        // Penalty if matrix is starved of paste to coat grains
+        kPack *= Math.max(0.75, 1.0 + (excessPastePct + 3.0) * 0.015);
+      }
+
+      return {
+        maxPacking: maxPacking,
+        voidFrac: voidFrac,
+        span: span,
+        excessPastePct: excessPastePct,
+        kPack: Math.max(0.75, Math.min(1.22, kPack))
+      };
+    }
+
     function calculate() {
-      const w_cm = parseFloat(document.getElementById("w_cm").value) || 0.26;
+      const gross_wcm = parseFloat(document.getElementById("w_cm").value) || 0.26;
       const base_air_pct = parseFloat(document.getElementById("base_air_pct").value) || 2.5;
       const bw_factor = parseFloat(document.getElementById("bw_factor").value) || 0.23;
       const cal_factor = parseFloat(document.getElementById("cal_factor").value) || 0.52;
@@ -493,23 +535,39 @@
       let tot_dry_pct = dryBlendRows.reduce((a, b) => a + (parseFloat(b.pct) || 0), 0);
       if (tot_dry_pct === 0) return;
 
-      // 1. Calculate CM Weight and Dry Volumes per 100 lbs dry batch
+      // 1. Calculate CM Weight, Dry Volumes, Particle Sizes & Aggregate Absorption
       let dry_vols = [];
       let cm_wt = 0;
       let k_cm_num = 0;
       let total_agg_vol = 0;
       let agg_strength_weighted = 0;
+      let total_abs_water_wt = 0;
+      let packingParticles = [];
 
       dryBlendRows.forEach(r => {
         let normalized_pct = (r.pct / tot_dry_pct) * 100.0;
-        let info = DB[r.id] || { is_cm: false, efficiency: 1.0 };
-        let vol = normalized_pct / (r.sg * WATER_DENSITY);
+        let info = (typeof DRY_MATERIALS_DB !== 'undefined' && DRY_MATERIALS_DB[r.id]) || { is_cm: (r.matType === 'cm'), efficiency: 1.0, phi: 0.62 };
+        let sg = Math.max(0.01, parseFloat(r.sg) || 1.0);
+        let vol = normalized_pct / (sg * WATER_DENSITY);
         dry_vols.push(vol);
 
-        if (info.is_cm) {
+        // Water absorption per 100 lbs dry blend
+        let abs_pct = parseFloat(r.abs) || 0;
+        total_abs_water_wt += normalized_pct * (abs_pct / 100.0);
+
+        // Add non-fiber granular solids to particle packing distribution
+        if (r.matType !== 'fiber') {
+          packingParticles.push({
+            d50: Math.max(0.05, parseFloat(r.d50) || 15.0),
+            phi: info.phi || 0.62,
+            vol: vol
+          });
+        }
+
+        if (r.matType === 'cm' || info.is_cm) {
           cm_wt += normalized_pct;
-          k_cm_num += normalized_pct * info.efficiency;
-        } else {
+          k_cm_num += normalized_pct * (info.efficiency || 1.0);
+        } else if (r.matType === 'aggregate') {
           let eff_crush = Math.min(1.0, Math.pow(r.crush / 4000.0, 0.35));
           agg_strength_weighted += vol * eff_crush;
           total_agg_vol += vol;
@@ -518,18 +576,21 @@
 
       let tot_dry_vol = dry_vols.reduce((a, b) => a + b, 0);
 
-      // 2. Process Admixture Dosages relative to CM Weight (cwt)
+      // 2. Process Chemical Admixtures & Dosing Physics
       let adm_liquid_wt = 0;
       let adm_solid_wt = 0;
       let adm_vol = 0;
+      
       let aea_air_increase = 0;
       let pce_dosage_factor = 0;
+      let wr_dosage_factor = 0;
       let polymer_solid_wt = 0;
+      let accel_factor = 0;
 
       let cm_cwt = cm_wt / 100.0;
 
       admixtureRows.forEach(adm => {
-        let info = ADM_DB[adm.id] || { type: "generic" };
+        let info = (typeof ADMIXTURES_DB !== 'undefined' && ADMIXTURES_DB[adm.id]) || { type: adm.admType };
         let dose = adm.dose;
         let total_adm_wt = 0;
 
@@ -542,7 +603,7 @@
           total_adm_wt = (dose / 100.0) * cm_wt;
         }
 
-        let solids_fraction = adm.solids / 100.0;
+        let solids_fraction = (adm.solids || 0) / 100.0;
         let solids_wt = total_adm_wt * solids_fraction;
         let liquid_water_wt = total_adm_wt - solids_wt;
 
@@ -552,72 +613,127 @@
         let adm_sg = adm.sg > 0 ? adm.sg : 1.0;
         adm_vol += total_adm_wt / (adm_sg * WATER_DENSITY);
 
-        // Admixture specific behavioral factors
-        if (info.type === "air_entrainer") {
+        // Specific Admixture Mechanical Effects
+        let type = adm.admType || info.type;
+        if (type === "air_entrainer") {
           let effective_dose = adm.unit === "floz_cwt" ? dose : (dose * 10);
           aea_air_increase += effective_dose * 3.5;
-        } else if (info.type === "superplasticizer") {
+        } else if (type === "superplasticizer") {
           let effective_dose = adm.unit === "floz_cwt" ? dose : (dose * 2);
           pce_dosage_factor += effective_dose;
-        } else if (info.type === "polymer") {
+        } else if (type === "water_reducer") {
+          let effective_dose = adm.unit === "floz_cwt" ? dose : (dose * 2);
+          wr_dosage_factor += effective_dose;
+        } else if (type === "polymer") {
           polymer_solid_wt += solids_wt;
+        } else if (type === "accelerator") {
+          accel_factor += (adm.unit === "floz_cwt" ? dose : dose * 5);
         }
       });
 
-      // Water calculation
-      let added_batch_water_wt = cm_wt * w_cm;
-      let net_water_wt = added_batch_water_wt + adm_liquid_wt;
-      let net_w_cm = cm_wt > 0 ? (net_water_wt / cm_wt) : w_cm;
+      // 3. Water Balance & Net Free Water Mechanics
+      let added_batch_water_wt = cm_wt * gross_wcm;
+      let gross_total_water_wt = added_batch_water_wt + adm_liquid_wt;
+      
+      // Net free water available for hydration (Gross Water - Aggregate Absorption)
+      let net_free_water_wt = Math.max(0, gross_total_water_wt - total_abs_water_wt);
+      let net_w_cm = cm_wt > 0 ? (net_free_water_wt / cm_wt) : gross_wcm;
 
       let water_vol = added_batch_water_wt / WATER_DENSITY;
+      let free_water_vol = net_free_water_wt / WATER_DENSITY;
 
       // Air Content Total
       let total_air_pct = Math.min(45.0, base_air_pct + aea_air_increase);
 
-      // Volume & Density Balancing
+      // Volume & Multi-Phase Density Balancing
       let tot_solid_vol = tot_dry_vol + water_vol + adm_vol;
       let unit_batch_vol = tot_solid_vol / (1.0 - (total_air_pct / 100.0));
+      let air_vol = unit_batch_vol - tot_solid_vol;
       let scale = 1.0 / unit_batch_vol;
 
       let wet_density = (100.0 + added_batch_water_wt + (adm_solid_wt + adm_liquid_wt)) * scale;
       let cured_dry_density = (100.0 + (cm_wt * bw_factor) + adm_solid_wt) * scale;
       let oven_dry_density = (100.0 + adm_solid_wt) * scale;
 
-      // 3. Multi-factor Compressive Strength Model
+      // 4. Run Particle Packing Engine
+      let fluid_and_air_vol = free_water_vol + adm_vol + air_vol;
+      let packResults = computeParticlePacking(packingParticles, tot_dry_vol, fluid_and_air_vol, pce_dosage_factor);
+
+      // 5. Multi-Factor Strength Mechanics Model
       let base_strength = 16000.0 / Math.pow(6.5, net_w_cm);
       let k_cm = cm_wt > 0 ? (k_cm_num / cm_wt) : 1.0;
       let k_density = Math.pow(Math.max(10.0, cured_dry_density) / 145.0, 0.82);
+      
+      // Air void penalty (~5% strength loss per 1% air)
       let k_air = Math.exp(-0.05 * total_air_pct);
       
+      // Polymer binder reinforcement factor
       let polymer_ratio = cm_wt > 0 ? (polymer_solid_wt / cm_wt) : 0;
       let k_polymer = 1.0 + (0.45 * polymer_ratio);
       
-      let k_dispersion = 1.0 + Math.min(0.20, pce_dosage_factor * 0.025);
+      // PCE & Water Reducer cement dispersion factor
+      let k_dispersion = 1.0 + Math.min(0.25, (pce_dosage_factor * 0.025) + (wr_dosage_factor * 0.015));
 
+      // Accelerator kinetics factor
+      let k_accel = 1.0 + Math.min(0.12, accel_factor * 0.008);
+
+      // Aggregate strength inclusion
       let paste_vol = tot_solid_vol - total_agg_vol;
       let k_agg = tot_solid_vol > 0 ? ((agg_strength_weighted + paste_vol) / tot_solid_vol) : 1.0;
 
-      let predicted_psi = base_strength * k_cm * k_density * k_air * k_polymer * k_dispersion * k_agg * cal_factor;
+      let predicted_psi = base_strength * k_cm * k_density * k_air * k_polymer * k_dispersion * k_accel * k_agg * packResults.kPack * cal_factor;
       let predicted_mpa = predicted_psi * 0.00689476;
 
-      // Update UI Outputs
+      // Update UI Performance Outputs
       document.getElementById("out_wet_density").innerText = wet_density.toFixed(1);
       document.getElementById("out_cured_density").innerText = cured_dry_density.toFixed(1);
       document.getElementById("out_oven_density").innerText = oven_dry_density.toFixed(1);
       document.getElementById("out_psi").innerText = Math.round(predicted_psi).toLocaleString();
       document.getElementById("out_mpa").innerText = predicted_mpa.toFixed(2) + " MPa";
 
+      // Update Particle Packing Card
+      let packPct = (packResults.maxPacking * 100.0).toFixed(1);
+      document.getElementById("out_pack_density").innerText = packPct + "%";
+      document.getElementById("pack_progress_bar").style.width = Math.min(100, packPct) + "%";
+      document.getElementById("out_void_frac").innerText = (packResults.voidFrac * 100.0).toFixed(1) + "%";
+      document.getElementById("out_size_span").innerText = Math.round(packResults.span).toLocaleString() + "x";
+      
+      let epSign = packResults.excessPastePct >= 0 ? "+" : "";
+      let epEl = document.getElementById("out_excess_paste");
+      epEl.innerText = epSign + packResults.excessPastePct.toFixed(1) + "%";
+      epEl.className = packResults.excessPastePct >= 0 ? "text-emerald-300" : "text-rose-400";
+
+      let badgeEl = document.getElementById("pack_badge");
+      if (packResults.excessPastePct < -2.0) {
+        badgeEl.innerText = "Void Starved";
+        badgeEl.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300";
+      } else if (packResults.maxPacking >= 0.74) {
+        badgeEl.innerText = "High Density Pack";
+        badgeEl.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300";
+      } else {
+        badgeEl.innerText = "Balanced";
+        badgeEl.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300";
+      }
+
+      document.getElementById("out_k_pack").innerText = packResults.kPack.toFixed(3);
+
+      // Update Diagnostics
+      document.getElementById("out_tot_abs_wt").innerText = total_abs_water_wt.toFixed(2) + " lbs / 100 lbs dry";
       document.getElementById("out_tot_air").innerText = total_air_pct.toFixed(1) + "%";
+      document.getElementById("out_gross_wcm").innerText = gross_wcm.toFixed(3);
       document.getElementById("out_net_wcm").innerText = net_w_cm.toFixed(3);
       document.getElementById("out_k_agg").innerText = k_agg.toFixed(3);
       document.getElementById("out_k_air").innerText = k_air.toFixed(3);
-      document.getElementById("out_k_poly").innerText = k_polymer.toFixed(3);
       document.getElementById("out_k_disp").innerText = k_dispersion.toFixed(3);
+      document.getElementById("out_k_poly").innerText = k_polymer.toFixed(3);
+      document.getElementById("out_k_acc").innerText = k_accel.toFixed(3);
     }
 
-    // Initialize UI on load
-    renderDryTable();
-    renderAdmTable();
+    // Initialize UI once materials.js is loaded
+    window.addEventListener("DOMContentLoaded", () => {
+      renderDryTable();
+      renderAdmTable();
+    });
   </script>
 </body>
 </html>
