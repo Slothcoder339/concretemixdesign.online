@@ -1,8 +1,15 @@
 const DRY_TYPE_LABELS = {
   "cm": "Cementitious Material (CM)",
   "aggregate": "Aggregate / Filler",
-  "fiber": "Fiber Reinforcement",
   "powder_adm": "Powdered Admixture"
+};
+
+const FIBER_TYPE_LABELS = {
+  "synthetic": "Synthetic Micro / Macro Fiber",
+  "glass": "AR-Glass Fiber",
+  "pva": "PVA Fiber",
+  "basalt": "Basalt Fiber",
+  "steel": "Steel Fiber"
 };
 
 const ADM_TYPE_LABELS = {
@@ -15,7 +22,7 @@ const ADM_TYPE_LABELS = {
   "vma": "Viscosity Modifier (VMA)"
 };
 
-// Compact Dry Materials Database (d50 in microns, phi = mono-disperse packing fraction)
+// Dry Materials Database (CMs, Aggregates, Fillers, Powdered Admixtures)
 const DRY_MATERIALS_DB = {
   // Cementitious & SCMs (cm)
   "type_i_ii_cement": { name: "Type I/II Portland Cement", type: "cm", sg: 3.15, is_cm: true, efficiency: 1.00, crush: 6000, absorption: 0.0, d50: 15.0, phi: 0.62 },
@@ -67,16 +74,6 @@ const DRY_MATERIALS_DB = {
   "expanded_shale": { name: "Expanded Shale / Clay Aggregate", type: "aggregate", sg: 1.45, is_cm: false, crush: 2200, absorption: 12.0, d50: 3500.0, phi: 0.60 },
   "pumice_coarse": { name: "Coarse Pumice Aggregate", type: "aggregate", sg: 1.20, is_cm: false, crush: 1200, absorption: 18.0, d50: 3200.0, phi: 0.58 },
 
-  // Reinforcement Fibers (fiber)
-  "poly_micro_fiber": { name: "Polypropylene Micro-Fiber 1/2\"", type: "fiber", sg: 0.91, is_cm: false, crush: 12000, absorption: 0.0, d50: 30.0, phi: 0.45 },
-  "forta_ferro": { name: "Forta-Ferro Synthetic Fiber", type: "fiber", sg: 0.91, is_cm: false, crush: 15000, absorption: 0.0, d50: 500.0, phi: 0.45 },
-  "ar_glass_fibers": { name: "AR-Glass Chopped Strands (12mm)", type: "fiber", sg: 2.68, is_cm: false, crush: 25000, absorption: 0.1, d50: 15.0, phi: 0.48 },
-  "ar_glass_19mm": { name: "AR-Glass Chopped Strands (19mm)", type: "fiber", sg: 2.68, is_cm: false, crush: 25000, absorption: 0.1, d50: 15.0, phi: 0.48 },
-  "pva_recs15": { name: "Kuraray PVA Fibers RECS15", type: "fiber", sg: 1.30, is_cm: false, crush: 20000, absorption: 1.0, d50: 40.0, phi: 0.48 },
-  "pva_recs100": { name: "Kuraray PVA Fibers RECS100", type: "fiber", sg: 1.30, is_cm: false, crush: 22000, absorption: 1.0, d50: 100.0, phi: 0.48 },
-  "basalt_fibers": { name: "Chopped Basalt Fibers (12mm)", type: "fiber", sg: 2.70, is_cm: false, crush: 30000, absorption: 0.1, d50: 16.0, phi: 0.48 },
-  "steel_fibers_micro": { name: "Micro Steel Fibers (Dramix)", type: "fiber", sg: 7.85, is_cm: false, crush: 40000, absorption: 0.0, d50: 200.0, phi: 0.50 },
-
   // Powdered Admixtures (powder_adm)
   "br_water_reducer_310": { name: "Buddy Rhodes WR 310 (PCE Powder)", type: "powder_adm", sg: 1.25, is_cm: false, crush: 10000, absorption: 0.0, d50: 40.0, phi: 0.60 },
   "citric_acid_powder": { name: "Citric Acid (Retarder Powder)", type: "powder_adm", sg: 1.66, is_cm: false, crush: 10000, absorption: 0.0, d50: 80.0, phi: 0.60 },
@@ -86,7 +83,21 @@ const DRY_MATERIALS_DB = {
   "welan_gum_powder": { name: "Welan Gum (VMA Powder)", type: "powder_adm", sg: 1.50, is_cm: false, crush: 10000, absorption: 0.0, d50: 50.0, phi: 0.58 }
 };
 
-// Compact Multi-Brand Chemical Admixtures Database
+// Dedicated Fibers Database (dosed by % Volume or lbs/yd3)
+const FIBERS_DB = {
+  "poly_micro_fiber": { name: "Polypropylene Micro-Fiber 1/2\"", type: "synthetic", sg: 0.91, strength_factor: 1.02, default_unit: "pct_vol", default_dose: 0.15 },
+  "forta_ferro": { name: "Forta-Ferro Macro Synthetic Fiber", type: "synthetic", sg: 0.91, strength_factor: 1.05, default_unit: "lbs_yd3", default_dose: 3.0 },
+  "grace_strUX_90_40": { name: "GCP STRUX 90/40 Macro Fiber", type: "synthetic", sg: 0.92, strength_factor: 1.06, default_unit: "lbs_yd3", default_dose: 4.0 },
+  "ar_glass_12mm": { name: "AR-Glass Chopped Strands (12mm)", type: "glass", sg: 2.68, strength_factor: 1.12, default_unit: "pct_vol", default_dose: 0.75 },
+  "ar_glass_19mm": { name: "AR-Glass Chopped Strands (19mm)", type: "glass", sg: 2.68, strength_factor: 1.14, default_unit: "pct_vol", default_dose: 1.00 },
+  "pva_recs15": { name: "Kuraray PVA Fibers RECS15 (8mm)", type: "pva", sg: 1.30, strength_factor: 1.18, default_unit: "pct_vol", default_dose: 1.00 },
+  "pva_recs100": { name: "Kuraray PVA Fibers RECS100 (12mm)", type: "pva", sg: 1.30, strength_factor: 1.16, default_unit: "pct_vol", default_dose: 0.75 },
+  "basalt_fibers_12": { name: "Chopped Basalt Fibers (12mm)", type: "basalt", sg: 2.70, strength_factor: 1.15, default_unit: "pct_vol", default_dose: 0.50 },
+  "steel_fibers_micro": { name: "Dramix OL 13/.20 Micro Steel Fibers", type: "steel", sg: 7.85, strength_factor: 1.25, default_unit: "pct_vol", default_dose: 1.50 },
+  "steel_fibers_hooked": { name: "Dramix 3D 65/35 Hooked Steel Fibers", type: "steel", sg: 7.85, strength_factor: 1.20, default_unit: "lbs_yd3", default_dose: 40.0 }
+};
+
+// Multi-Brand Chemical Admixtures Database
 const ADMIXTURES_DB = {
   "masterair_ae_90": { name: "MasterAir AE 90 (Master Builders)", type: "air_entrainer", sg: 1.01, solids: 12.0, default_unit: "floz_cwt", default_dose: 1.0 },
   "sika_aer": { name: "Sika AER (Sika Air-Entrainer)", type: "air_entrainer", sg: 1.01, solids: 10.0, default_unit: "floz_cwt", default_dose: 0.8 },
