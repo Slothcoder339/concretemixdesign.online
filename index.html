@@ -13,11 +13,11 @@
     <header class="border-b border-slate-700 pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
       <div>
         <h1 class="text-2xl md:text-3xl font-bold text-sky-400">Concrete Mix Designer & Engine</h1>
-        <p class="text-xs md:text-sm text-slate-400">Multi-Phase Density, Particle Packing Physics, Absorption & Admixture Strength Engine</p>
+        <p class="text-xs md:text-sm text-slate-400">Multi-Phase Density, Particle Packing Physics, Fiber Dosing & Admixture Strength Engine</p>
       </div>
       <div class="flex items-center gap-3">
-        <button onclick="resetDefaults()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-3 py-2 rounded-lg transition">Reset Defaults</button>
-        <button onclick="calculate()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs md:text-sm px-5 py-2 rounded-lg transition">Recalculate</button>
+        <button type="button" onclick="resetDefaults()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-3 py-2 rounded-lg transition">Reset Defaults</button>
+        <button type="button" onclick="calculate()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs md:text-sm px-5 py-2 rounded-lg transition">Recalculate</button>
       </div>
     </header>
 
@@ -54,9 +54,9 @@
           <div class="flex justify-between items-center border-b border-slate-700 pb-2">
             <div>
               <h2 class="text-sm font-semibold text-sky-300">Dry Ingredients & Fillers</h2>
-              <p class="text-[11px] text-slate-400">Select material type to filter ingredients; includes D<sub>50</sub> particle size, absorption & crush strength</p>
+              <p class="text-[11px] text-slate-400">CMs, aggregates, microspheres, and dry fillers (normalized to 100% dry matrix weight)</p>
             </div>
-            <button onclick="addDryRow()" class="text-xs bg-slate-700 hover:bg-slate-600 text-sky-300 px-2.5 py-1 rounded transition">+ Add Dry Material</button>
+            <button type="button" onclick="addDryRow()" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3 py-1.5 rounded transition">+ Add Dry Material</button>
           </div>
           
           <div class="overflow-x-auto">
@@ -84,6 +84,39 @@
           </div>
         </div>
 
+        <!-- Dedicated Fiber Reinforcement Section -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-amber-500/30 space-y-3">
+          <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+            <div>
+              <h2 class="text-sm font-semibold text-amber-300">Fiber Reinforcement</h2>
+              <p class="text-[11px] text-slate-400">Dosed separately by % Total Mix Volume (V<sub>f</sub>) or lbs/yd&sup3; — adjusts matrix bridging & density</p>
+            </div>
+            <button type="button" onclick="addFiberRow()" class="text-xs bg-amber-600 hover:bg-amber-500 text-white font-semibold px-3 py-1.5 rounded transition">+ Add Fiber</button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="text-slate-400 border-b border-slate-700">
+                  <th class="pb-2 w-36">Fiber Type</th>
+                  <th class="pb-2">Product Name</th>
+                  <th class="pb-2 w-20">Dosage</th>
+                  <th class="pb-2 w-24">Dose Unit</th>
+                  <th class="pb-2 w-16">SG</th>
+                  <th class="pb-2 w-6 text-center">&#x2715;</th>
+                </tr>
+              </thead>
+              <tbody id="fiber_table_body" class="divide-y divide-slate-700/40">
+                <!-- Dynamic rows -->
+              </tbody>
+            </table>
+          </div>
+          <div class="flex justify-between text-xs text-slate-400 pt-1">
+            <span>Total Fiber Volume Fraction (V<sub>f</sub>): <strong id="out_tot_fiber_vol" class="text-amber-300">0.00%</strong></span>
+            <span>Fiber Dosage Weight: <strong id="out_tot_fiber_lbs" class="text-amber-300">0.0 lbs/yd&sup3;</strong></span>
+          </div>
+        </div>
+
         <!-- Admixtures Section -->
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
           <div class="flex justify-between items-center border-b border-slate-700 pb-2">
@@ -91,7 +124,7 @@
               <h2 class="text-sm font-semibold text-emerald-300">Chemical Admixtures</h2>
               <p class="text-[11px] text-slate-400">Dosed per hundredweight of CM (cwt) — alters strength, air, dispersion, water & density</p>
             </div>
-            <button onclick="addAdmixtureRow()" class="text-xs bg-slate-700 hover:bg-slate-600 text-emerald-300 px-2.5 py-1 rounded transition">+ Add Admixture</button>
+            <button type="button" onclick="addAdmixtureRow()" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-1.5 rounded transition">+ Add Admixture</button>
           </div>
 
           <div class="overflow-x-auto">
@@ -156,7 +189,6 @@
             <span id="pack_badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">Optimal</span>
           </div>
 
-          <!-- Packing Density Progress Bar -->
           <div class="space-y-1">
             <div class="flex justify-between text-slate-300">
               <span>Multi-Modal Solid Packing (&Phi;<sub>max</sub>):</span>
@@ -172,7 +204,7 @@
             <strong id="out_void_frac" class="text-slate-200">0.0%</strong>
           </div>
           <div class="flex justify-between text-slate-400">
-            <span>Size Distribution Span (D<sub>90</sub>/D<sub>10</sub>):</span>
+            <span>Size Distribution Span (D<sub>max</sub>/D<sub>min</sub>):</span>
             <strong id="out_size_span" class="text-slate-200">0.0x</strong>
           </div>
           <div class="flex justify-between text-slate-400">
@@ -206,6 +238,10 @@
             <strong id="out_k_agg" class="text-slate-200">1.000</strong>
           </div>
           <div class="flex justify-between text-slate-400">
+            <span>Fiber Bridging Factor (K<sub>fiber</sub>):</span>
+            <strong id="out_k_fiber" class="text-amber-300">1.000</strong>
+          </div>
+          <div class="flex justify-between text-slate-400">
             <span>Air Void Factor (K<sub>air</sub>):</span>
             <strong id="out_k_air" class="text-slate-200">1.000</strong>
           </div>
@@ -232,7 +268,7 @@
   <script src="materials.js"></script>
 
   <script>
-    // Initial Recipe State
+    // Initial Dry Blend State
     let dryBlendRows = [
       { matType: "cm", id: "type_il_cement", pct: 24.0, sg: 3.12, abs: 0.0, d50: 13.5, crush: 5800 },
       { matType: "cm", id: "cts_komponent", pct: 4.5, sg: 2.87, abs: 0.0, d50: 12.0, crush: 6500 },
@@ -243,11 +279,16 @@
       { matType: "aggregate", id: "3m_k20", pct: 5.0, sg: 0.20, abs: 0.2, d50: 55.0, crush: 500 },
       { matType: "aggregate", id: "cenospheres_std", pct: 3.25, sg: 0.85, abs: 2.0, d50: 110.0, crush: 2000 },
       { matType: "aggregate", id: "poraver_05_1", pct: 11.7, sg: 0.50, abs: 9.0, d50: 750.0, crush: 300 },
-      { matType: "aggregate", id: "poraver_2_4", pct: 6.3, sg: 0.32, abs: 10.5, d50: 3000.0, crush: 230 },
-      { matType: "fiber", id: "forta_ferro", pct: 0.10, sg: 0.91, abs: 0.0, d50: 500.0, crush: 15000 },
-      { matType: "fiber", id: "ar_glass_fibers", pct: 0.25, sg: 2.68, abs: 0.1, d50: 15.0, crush: 25000 }
+      { matType: "aggregate", id: "poraver_2_4", pct: 6.3, sg: 0.32, abs: 10.5, d50: 3000.0, crush: 230 }
     ];
 
+    // Initial Dedicated Fiber Reinforcement State
+    let fiberRows = [
+      { fiberType: "synthetic", id: "forta_ferro", dose: 3.0, unit: "lbs_yd3", sg: 0.91 },
+      { fiberType: "glass", id: "ar_glass_12mm", dose: 0.5, unit: "pct_vol", sg: 2.68 }
+    ];
+
+    // Initial Admixtures State
     let admixtureRows = [
       { admType: "superplasticizer", id: "masterglenium_7500", dose: 6.0, unit: "floz_cwt", sg: 1.08, solids: 40.0 },
       { admType: "air_entrainer", id: "masterair_ae_90", dose: 0.8, unit: "floz_cwt", sg: 1.01, solids: 12.0 },
@@ -261,6 +302,11 @@
     function getProductsForDryType(typeKey) {
       if (typeof DRY_MATERIALS_DB === 'undefined') return [];
       return Object.keys(DRY_MATERIALS_DB).filter(k => DRY_MATERIALS_DB[k].type === typeKey);
+    }
+
+    function getProductsForFiberType(typeKey) {
+      if (typeof FIBERS_DB === 'undefined') return [];
+      return Object.keys(FIBERS_DB).filter(k => FIBERS_DB[k].type === typeKey);
     }
 
     function getProductsForAdmType(typeKey) {
@@ -316,13 +362,63 @@
             <input type="number" step="10" value="${row.crush}" oninput="updateDryVal(${idx}, 'crush', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 focus:border-sky-500 outline-none">
           </td>
           <td class="py-1.5 text-center">
-            <button onclick="removeDryRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&#x2715;</button>
+            <button type="button" onclick="removeDryRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&#x2715;</button>
           </td>
         `;
         tbody.appendChild(tr);
       });
 
       document.getElementById("tot_blend_wt").innerText = totPct.toFixed(2) + "%";
+      calculate();
+    }
+
+    function renderFiberTable() {
+      const tbody = document.getElementById("fiber_table_body");
+      tbody.innerHTML = "";
+
+      fiberRows.forEach((row, idx) => {
+        let validProducts = getProductsForFiberType(row.fiberType);
+        if (validProducts.length > 0 && !validProducts.includes(row.id)) {
+          let firstId = validProducts[0];
+          let info = FIBERS_DB[firstId];
+          row.id = firstId;
+          row.sg = info.sg;
+          row.unit = info.default_unit;
+          row.dose = info.default_dose;
+        }
+
+        const tr = document.createElement("tr");
+        tr.className = "py-1 border-b border-slate-700/30 hover:bg-slate-800/50";
+        tr.innerHTML = `
+          <td class="py-1.5 pr-2">
+            <select onchange="onFiberTypeChange(${idx}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-amber-300 font-medium focus:border-amber-500 outline-none">
+              ${Object.keys(FIBER_TYPE_LABELS).map(k => `<option value="${k}" ${k === row.fiberType ? 'selected' : ''}>${FIBER_TYPE_LABELS[k]}</option>`).join('')}
+            </select>
+          </td>
+          <td class="py-1.5 pr-2">
+            <select onchange="onFiberProductChange(${idx}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs focus:border-amber-500 outline-none">
+              ${validProducts.map(k => `<option value="${k}" ${k === row.id ? 'selected' : ''}>${FIBERS_DB[k].name}</option>`).join('')}
+            </select>
+          </td>
+          <td class="py-1.5 pr-2">
+            <input type="number" step="0.05" value="${row.dose}" oninput="updateFiberVal(${idx}, 'dose', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-amber-300 font-semibold focus:border-amber-500 outline-none">
+          </td>
+          <td class="py-1.5 pr-2">
+            <select onchange="updateFiberVal(${idx}, 'unit', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-slate-300 outline-none">
+              <option value="pct_vol" ${row.unit === 'pct_vol' ? 'selected' : ''}>% Volume (Vf)</option>
+              <option value="lbs_yd3" ${row.unit === 'lbs_yd3' ? 'selected' : ''}>lbs / yd&sup3;</option>
+            </select>
+          </td>
+          <td class="py-1.5 pr-2">
+            <input type="number" step="0.01" value="${row.sg}" oninput="updateFiberVal(${idx}, 'sg', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 focus:border-amber-500 outline-none">
+          </td>
+          <td class="py-1.5 text-center">
+            <button type="button" onclick="removeFiberRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&#x2715;</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
       calculate();
     }
 
@@ -371,7 +467,7 @@
             <input type="number" step="0.1" value="${row.solids}" oninput="updateAdmVal(${idx}, 'solids', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 focus:border-emerald-500 outline-none">
           </td>
           <td class="py-1.5 text-center">
-            <button onclick="removeAdmRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&#x2715;</button>
+            <button type="button" onclick="removeAdmRow(${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&#x2715;</button>
           </td>
         `;
         tbody.appendChild(tr);
@@ -380,6 +476,7 @@
       calculate();
     }
 
+    // Dry Material Row Controls
     function onDryTypeChange(idx, newType) {
       dryBlendRows[idx].matType = newType;
       let available = getProductsForDryType(newType);
@@ -415,7 +512,7 @@
     }
 
     function addDryRow() {
-      dryBlendRows.push({ matType: "aggregate", id: "3m_k37", pct: 1.0, sg: 0.37, abs: 0.1, d50: 45.0, crush: 3000 });
+      dryBlendRows.push({ matType: "aggregate", id: "3m_k37", pct: 2.0, sg: 0.37, abs: 0.1, d50: 45.0, crush: 3000 });
       renderDryTable();
     }
 
@@ -424,6 +521,46 @@
       renderDryTable();
     }
 
+    // Fiber Row Controls
+    function onFiberTypeChange(idx, newType) {
+      fiberRows[idx].fiberType = newType;
+      let available = getProductsForFiberType(newType);
+      if (available.length > 0) {
+        let firstMat = available[0];
+        let info = FIBERS_DB[firstMat];
+        fiberRows[idx].id = firstMat;
+        fiberRows[idx].sg = info.sg;
+        fiberRows[idx].unit = info.default_unit;
+        fiberRows[idx].dose = info.default_dose;
+      }
+      renderFiberTable();
+    }
+
+    function onFiberProductChange(idx, matId) {
+      let info = FIBERS_DB[matId];
+      fiberRows[idx].id = matId;
+      fiberRows[idx].sg = info.sg;
+      fiberRows[idx].unit = info.default_unit;
+      fiberRows[idx].dose = info.default_dose;
+      renderFiberTable();
+    }
+
+    function updateFiberVal(idx, key, val) {
+      fiberRows[idx][key] = key === 'unit' ? val : (parseFloat(val) || 0);
+      calculate();
+    }
+
+    function addFiberRow() {
+      fiberRows.push({ fiberType: "pva", id: "pva_recs15", dose: 0.50, unit: "pct_vol", sg: 1.30 });
+      renderFiberTable();
+    }
+
+    function removeFiberRow(idx) {
+      fiberRows.splice(idx, 1);
+      renderFiberTable();
+    }
+
+    // Admixture Row Controls
     function onAdmTypeChange(idx, newType) {
       admixtureRows[idx].admType = newType;
       let available = getProductsForAdmType(newType);
@@ -464,34 +601,30 @@
       renderAdmTable();
     }
 
-    // Multi-Modal Particle Packing Engine (Linear Packing Density / Toufar-Andreasen Model)
+    // Multi-Modal Particle Packing Engine
     function computeParticlePacking(particles, tot_dry_vol, liquid_and_air_vol, pce_bonus) {
       if (particles.length === 0 || tot_dry_vol <= 0) {
         return { maxPacking: 0.62, voidFrac: 0.38, span: 1.0, excessPastePct: 0, kPack: 1.0 };
       }
 
-      // Sort particles from finest (smallest d50) to coarsest (largest d50)
       let sorted = [...particles].sort((a, b) => a.d50 - b.d50);
       let dMin = Math.max(0.05, sorted[0].d50);
       let dMax = Math.max(dMin, sorted[sorted.length - 1].d50);
       let span = dMax / dMin;
 
-      // Calculate volume-weighted base mono-disperse packing
       let basePhi = 0;
       sorted.forEach(p => {
         p.volFrac = p.vol / tot_dry_vol;
         basePhi += p.volFrac * p.phi;
       });
 
-      // Pairwise interaction (wall effect & loosening effect between fine and coarse grains)
       let interactionGain = 0;
       for (let i = 0; i < sorted.length; i++) {
         for (let j = i + 1; j < sorted.length; j++) {
           let fine = sorted[i];
           let coarse = sorted[j];
-          let ratio = fine.d50 / coarse.d50; // < 1.0
+          let ratio = fine.d50 / coarse.d50;
           if (ratio < 0.75) {
-            // Fines fit inside coarse interstices without disrupting matrix
             let efficiency = Math.pow(1.0 - ratio, 1.4);
             let pairWeight = 4.0 * fine.volFrac * coarse.volFrac;
             interactionGain += 0.24 * efficiency * pairWeight;
@@ -499,20 +632,16 @@
         }
       }
 
-      // PCE superplasticizer deflocculates fine cement/silica fume particles, boosting packing
       let deflocculationBoost = Math.min(0.045, pce_bonus * 0.004);
       let maxPacking = Math.min(0.88, basePhi + interactionGain + deflocculationBoost);
       let voidFrac = 1.0 - maxPacking;
 
-      // Required fluid/paste volume to fill interstitial voids
       let requiredVoidVol = tot_dry_vol * (voidFrac / maxPacking);
       let excessVol = liquid_and_air_vol - requiredVoidVol;
       let excessPastePct = (excessVol / tot_dry_vol) * 100.0;
 
-      // Packing strength factor: baseline reference packing is 0.70
       let kPack = 1.0 + ((maxPacking - 0.70) * 0.85);
       if (excessPastePct < -3.0) {
-        // Penalty if matrix is starved of paste to coat grains
         kPack *= Math.max(0.75, 1.0 + (excessPastePct + 3.0) * 0.015);
       }
 
@@ -551,18 +680,14 @@
         let vol = normalized_pct / (sg * WATER_DENSITY);
         dry_vols.push(vol);
 
-        // Water absorption per 100 lbs dry blend
         let abs_pct = parseFloat(r.abs) || 0;
         total_abs_water_wt += normalized_pct * (abs_pct / 100.0);
 
-        // Add non-fiber granular solids to particle packing distribution
-        if (r.matType !== 'fiber') {
-          packingParticles.push({
-            d50: Math.max(0.05, parseFloat(r.d50) || 15.0),
-            phi: info.phi || 0.62,
-            vol: vol
-          });
-        }
+        packingParticles.push({
+          d50: Math.max(0.05, parseFloat(r.d50) || 15.0),
+          phi: info.phi || 0.62,
+          vol: vol
+        });
 
         if (r.matType === 'cm' || info.is_cm) {
           cm_wt += normalized_pct;
@@ -576,11 +701,10 @@
 
       let tot_dry_vol = dry_vols.reduce((a, b) => a + b, 0);
 
-      // 2. Process Chemical Admixtures & Dosing Physics
+      // 2. Process Chemical Admixtures
       let adm_liquid_wt = 0;
       let adm_solid_wt = 0;
       let adm_vol = 0;
-      
       let aea_air_increase = 0;
       let pce_dosage_factor = 0;
       let wr_dosage_factor = 0;
@@ -591,7 +715,7 @@
 
       admixtureRows.forEach(adm => {
         let info = (typeof ADMIXTURES_DB !== 'undefined' && ADMIXTURES_DB[adm.id]) || { type: adm.admType };
-        let dose = adm.dose;
+        let dose = parseFloat(adm.dose) || 0;
         let total_adm_wt = 0;
 
         if (adm.unit === "floz_cwt") {
@@ -613,7 +737,6 @@
         let adm_sg = adm.sg > 0 ? adm.sg : 1.0;
         adm_vol += total_adm_wt / (adm_sg * WATER_DENSITY);
 
-        // Specific Admixture Mechanical Effects
         let type = adm.admType || info.type;
         if (type === "air_entrainer") {
           let effective_dose = adm.unit === "floz_cwt" ? dose : (dose * 10);
@@ -631,57 +754,82 @@
         }
       });
 
-      // 3. Water Balance & Net Free Water Mechanics
+      // 3. Water Balance & Base Matrix Volume (before fibers)
       let added_batch_water_wt = cm_wt * gross_wcm;
       let gross_total_water_wt = added_batch_water_wt + adm_liquid_wt;
-      
-      // Net free water available for hydration (Gross Water - Aggregate Absorption)
       let net_free_water_wt = Math.max(0, gross_total_water_wt - total_abs_water_wt);
       let net_w_cm = cm_wt > 0 ? (net_free_water_wt / cm_wt) : gross_wcm;
 
       let water_vol = added_batch_water_wt / WATER_DENSITY;
       let free_water_vol = net_free_water_wt / WATER_DENSITY;
 
-      // Air Content Total
       let total_air_pct = Math.min(45.0, base_air_pct + aea_air_increase);
+      let matrix_solid_vol = tot_dry_vol + water_vol + adm_vol;
+      let matrix_batch_vol = matrix_solid_vol / (1.0 - (total_air_pct / 100.0));
+      let air_vol = matrix_batch_vol - matrix_solid_vol;
 
-      // Volume & Multi-Phase Density Balancing
-      let tot_solid_vol = tot_dry_vol + water_vol + adm_vol;
-      let unit_batch_vol = tot_solid_vol / (1.0 - (total_air_pct / 100.0));
-      let air_vol = unit_batch_vol - tot_solid_vol;
-      let scale = 1.0 / unit_batch_vol;
+      // 4. Process Dedicated Fiber Dosing (% Volume or lbs/yd3)
+      let tot_fiber_vol_frac = 0;
+      let fiber_wt_in_batch = 0;
+      let k_fiber = 1.0;
 
-      let wet_density = (100.0 + added_batch_water_wt + (adm_solid_wt + adm_liquid_wt)) * scale;
-      let cured_dry_density = (100.0 + (cm_wt * bw_factor) + adm_solid_wt) * scale;
-      let oven_dry_density = (100.0 + adm_solid_wt) * scale;
+      fiberRows.forEach(fib => {
+        let info = (typeof FIBERS_DB !== 'undefined' && FIBERS_DB[fib.id]) || { strength_factor: 1.05 };
+        let dose = parseFloat(fib.dose) || 0;
+        let sg = Math.max(0.1, parseFloat(fib.sg) || 1.0);
+        let fib_vol_frac = 0;
 
-      // 4. Run Particle Packing Engine
+        if (fib.unit === "pct_vol") {
+          fib_vol_frac = dose / 100.0;
+        } else {
+          // lbs per yd3 -> 1 yd3 = 27 ft3
+          let lbs_per_ft3 = dose / 27.0;
+          fib_vol_frac = lbs_per_ft3 / (sg * WATER_DENSITY);
+        }
+
+        tot_fiber_vol_frac += fib_vol_frac;
+
+        // Calculate weight of fiber relative to current batch volume
+        let fib_vol_ft3 = (fib_vol_frac / Math.max(0.5, 1.0 - fib_vol_frac)) * matrix_batch_vol;
+        fiber_wt_in_batch += fib_vol_ft3 * (sg * WATER_DENSITY);
+
+        // Confinement / bridging strength contribution (peaks around 1.5 - 2.0% volume)
+        let eff_vf = Math.min(0.03, fib_vol_frac);
+        let bonus = ((info.strength_factor || 1.08) - 1.0) * (eff_vf / 0.01);
+        k_fiber += bonus;
+      });
+
+      k_fiber = Math.min(1.25, k_fiber);
+      let total_batch_vol = matrix_batch_vol / Math.max(0.7, 1.0 - tot_fiber_vol_frac);
+      let scale = 1.0 / total_batch_vol;
+
+      // Multi-Phase Densities (including Fiber weight and volume)
+      let wet_density = (100.0 + added_batch_water_wt + adm_solid_wt + adm_liquid_wt + fiber_wt_in_batch) * scale;
+      let cured_dry_density = (100.0 + (cm_wt * bw_factor) + adm_solid_wt + fiber_wt_in_batch) * scale;
+      let oven_dry_density = (100.0 + adm_solid_wt + fiber_wt_in_batch) * scale;
+
+      let tot_fiber_lbs_yd3 = (fiber_wt_in_batch * scale) * 27.0;
+
+      // 5. Run Particle Packing Engine
       let fluid_and_air_vol = free_water_vol + adm_vol + air_vol;
       let packResults = computeParticlePacking(packingParticles, tot_dry_vol, fluid_and_air_vol, pce_dosage_factor);
 
-      // 5. Multi-Factor Strength Mechanics Model
+      // 6. Multi-Factor Strength Mechanics Model
       let base_strength = 16000.0 / Math.pow(6.5, net_w_cm);
       let k_cm = cm_wt > 0 ? (k_cm_num / cm_wt) : 1.0;
       let k_density = Math.pow(Math.max(10.0, cured_dry_density) / 145.0, 0.82);
-      
-      // Air void penalty (~5% strength loss per 1% air)
       let k_air = Math.exp(-0.05 * total_air_pct);
       
-      // Polymer binder reinforcement factor
       let polymer_ratio = cm_wt > 0 ? (polymer_solid_wt / cm_wt) : 0;
       let k_polymer = 1.0 + (0.45 * polymer_ratio);
       
-      // PCE & Water Reducer cement dispersion factor
       let k_dispersion = 1.0 + Math.min(0.25, (pce_dosage_factor * 0.025) + (wr_dosage_factor * 0.015));
-
-      // Accelerator kinetics factor
       let k_accel = 1.0 + Math.min(0.12, accel_factor * 0.008);
 
-      // Aggregate strength inclusion
-      let paste_vol = tot_solid_vol - total_agg_vol;
-      let k_agg = tot_solid_vol > 0 ? ((agg_strength_weighted + paste_vol) / tot_solid_vol) : 1.0;
+      let paste_vol = matrix_solid_vol - total_agg_vol;
+      let k_agg = matrix_solid_vol > 0 ? ((agg_strength_weighted + paste_vol) / matrix_solid_vol) : 1.0;
 
-      let predicted_psi = base_strength * k_cm * k_density * k_air * k_polymer * k_dispersion * k_accel * k_agg * packResults.kPack * cal_factor;
+      let predicted_psi = base_strength * k_cm * k_density * k_air * k_polymer * k_dispersion * k_accel * k_agg * k_fiber * packResults.kPack * cal_factor;
       let predicted_mpa = predicted_psi * 0.00689476;
 
       // Update UI Performance Outputs
@@ -690,6 +838,10 @@
       document.getElementById("out_oven_density").innerText = oven_dry_density.toFixed(1);
       document.getElementById("out_psi").innerText = Math.round(predicted_psi).toLocaleString();
       document.getElementById("out_mpa").innerText = predicted_mpa.toFixed(2) + " MPa";
+
+      // Update Fiber Totals
+      document.getElementById("out_tot_fiber_vol").innerText = (tot_fiber_vol_frac * 100.0).toFixed(2) + "%";
+      document.getElementById("out_tot_fiber_lbs").innerText = tot_fiber_lbs_yd3.toFixed(1) + " lbs/yd³";
 
       // Update Particle Packing Card
       let packPct = (packResults.maxPacking * 100.0).toFixed(1);
@@ -723,15 +875,17 @@
       document.getElementById("out_gross_wcm").innerText = gross_wcm.toFixed(3);
       document.getElementById("out_net_wcm").innerText = net_w_cm.toFixed(3);
       document.getElementById("out_k_agg").innerText = k_agg.toFixed(3);
+      document.getElementById("out_k_fiber").innerText = k_fiber.toFixed(3);
       document.getElementById("out_k_air").innerText = k_air.toFixed(3);
       document.getElementById("out_k_disp").innerText = k_dispersion.toFixed(3);
       document.getElementById("out_k_poly").innerText = k_polymer.toFixed(3);
       document.getElementById("out_k_acc").innerText = k_accel.toFixed(3);
     }
 
-    // Initialize UI once materials.js is loaded
+    // Initialize UI on load
     window.addEventListener("DOMContentLoaded", () => {
       renderDryTable();
+      renderFiberTable();
       renderAdmTable();
     });
   </script>
