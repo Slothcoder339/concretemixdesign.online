@@ -14,12 +14,14 @@ const FIBER_TYPE_LABELS = {
 
 const ADM_TYPE_LABELS = {
   "air_entrainer": "Air Entrainer (AEA)",
+  "foam_agent": "Foaming Agent (Cellular)",
   "superplasticizer": "Superplasticizer (PCE)",
   "water_reducer": "Mid/Low Water Reducer",
   "retarder": "Set Retarder / Stabilizer",
   "accelerator": "Accelerator",
   "polymer": "Polymer Modifier",
-  "vma": "Viscosity Modifier (VMA)"
+  "vma": "Viscosity Modifier (VMA)",
+  "sra": "Shrinkage / Crack Reducer (SRA)"
 };
 
 // Dry Materials Database (CMs, Aggregates, Fillers, Powdered Admixtures)
@@ -86,10 +88,14 @@ const DRY_MATERIALS_DB = {
 // Dedicated Fibers Database (dosed by % Volume or lbs/yd3)
 const FIBERS_DB = {
   "poly_micro_fiber": { name: "Polypropylene Micro-Fiber 1/2\"", type: "synthetic", sg: 0.91, strength_factor: 1.02, default_unit: "pct_vol", default_dose: 0.15 },
+  "poly_fibers_general": { name: "Polypropylene Monofilament Fibers", type: "synthetic", sg: 0.91, strength_factor: 1.03, default_unit: "lbs_yd3", default_dose: 1.5 },
   "forta_ferro": { name: "Forta-Ferro Macro Synthetic Fiber", type: "synthetic", sg: 0.91, strength_factor: 1.05, default_unit: "lbs_yd3", default_dose: 3.0 },
   "grace_strUX_90_40": { name: "GCP STRUX 90/40 Macro Fiber", type: "synthetic", sg: 0.92, strength_factor: 1.06, default_unit: "lbs_yd3", default_dose: 4.0 },
+  "cem_fil_anticrak": { name: "Cem-FIL Anti-Crak HD/HP AR-Glass", type: "glass", sg: 2.68, strength_factor: 1.15, default_unit: "pct_vol", default_dose: 0.75 },
+  "ar_glass_general": { name: "AR-Glass Chopped Fibers (General)", type: "glass", sg: 2.68, strength_factor: 1.13, default_unit: "pct_vol", default_dose: 0.75 },
   "ar_glass_12mm": { name: "AR-Glass Chopped Strands (12mm)", type: "glass", sg: 2.68, strength_factor: 1.12, default_unit: "pct_vol", default_dose: 0.75 },
   "ar_glass_19mm": { name: "AR-Glass Chopped Strands (19mm)", type: "glass", sg: 2.68, strength_factor: 1.14, default_unit: "pct_vol", default_dose: 1.00 },
+  "pva_fibers_general": { name: "PVA High-Tenacity Fibers", type: "pva", sg: 1.30, strength_factor: 1.17, default_unit: "pct_vol", default_dose: 0.75 },
   "pva_recs15": { name: "Kuraray PVA Fibers RECS15 (8mm)", type: "pva", sg: 1.30, strength_factor: 1.18, default_unit: "pct_vol", default_dose: 1.00 },
   "pva_recs100": { name: "Kuraray PVA Fibers RECS100 (12mm)", type: "pva", sg: 1.30, strength_factor: 1.16, default_unit: "pct_vol", default_dose: 0.75 },
   "basalt_fibers_12": { name: "Chopped Basalt Fibers (12mm)", type: "basalt", sg: 2.70, strength_factor: 1.15, default_unit: "pct_vol", default_dose: 0.50 },
@@ -103,7 +109,9 @@ const ADMIXTURES_DB = {
   "sika_aer": { name: "Sika AER (Sika Air-Entrainer)", type: "air_entrainer", sg: 1.01, solids: 10.0, default_unit: "floz_cwt", default_dose: 0.8 },
   "gcp_daravair_1000": { name: "Daravair 1000 (GCP Applied Tech)", type: "air_entrainer", sg: 1.02, solids: 14.0, default_unit: "floz_cwt", default_dose: 1.2 },
   "euclid_air_mix": { name: "Air-Mix (Euclid Chemical)", type: "air_entrainer", sg: 1.01, solids: 11.0, default_unit: "floz_cwt", default_dose: 1.0 },
+  "cellular_foam_agent": { name: "Pre-Formed Foam Concentrate (Cellular)", type: "foam_agent", sg: 1.02, solids: 15.0, default_unit: "floz_cwt", default_dose: 4.0 },
   "masterglenium_7500": { name: "MasterGlenium 7500 (MBCC PCE)", type: "superplasticizer", sg: 1.08, solids: 40.0, default_unit: "floz_cwt", default_dose: 6.0 },
+  "masterglenium_7920": { name: "MasterGlenium 7920 (MBCC High-Range PCE)", type: "superplasticizer", sg: 1.06, solids: 35.0, default_unit: "floz_cwt", default_dose: 6.0 },
   "sikavisccrete_2100": { name: "SikaViscoCrete 2100 (Sika PCE)", type: "superplasticizer", sg: 1.08, solids: 35.0, default_unit: "floz_cwt", default_dose: 5.0 },
   "gcp_adva_198": { name: "ADVA 198 (GCP Applied Tech PCE)", type: "superplasticizer", sg: 1.06, solids: 32.0, default_unit: "floz_cwt", default_dose: 5.5 },
   "euclid_plastol_6400": { name: "Plastol 6400 (Euclid Chemical PCE)", type: "superplasticizer", sg: 1.07, solids: 34.0, default_unit: "floz_cwt", default_dose: 6.0 },
@@ -118,5 +126,8 @@ const ADMIXTURES_DB = {
   "forton_vf_774": { name: "Forton VF-774 Polymer (Acrylic Liquid)", type: "polymer", sg: 1.06, solids: 51.0, default_unit: "pct_cwt", default_dose: 6.0 },
   "sikalatex_r": { name: "SikaLatex R (Acrylic Bonding Liquid)", type: "polymer", sg: 1.04, solids: 47.0, default_unit: "pct_cwt", default_dose: 5.0 },
   "mastermatrix_33": { name: "MasterMatrix 33 (VMA)", type: "vma", sg: 1.01, solids: 15.0, default_unit: "floz_cwt", default_dose: 4.0 },
-  "sika_stabilizer_4r": { name: "Sika Stabilizer 4R (VMA)", type: "vma", sg: 1.02, solids: 18.0, default_unit: "floz_cwt", default_dose: 3.5 }
+  "mastermatrix_vma_362": { name: "MasterMatrix VMA 362 (MBCC VMA)", type: "vma", sg: 1.01, solids: 15.0, default_unit: "floz_cwt", default_dose: 4.0 },
+  "sika_stabilizer_4r": { name: "Sika Stabilizer 4R (VMA)", type: "vma", sg: 1.02, solids: 18.0, default_unit: "floz_cwt", default_dose: 3.5 },
+  "masterlife_cra_007": { name: "MasterLife CRA 007 (Crack-Reducing SRA)", type: "sra", sg: 0.95, solids: 100.0, default_unit: "floz_cwt", default_dose: 16.0 },
+  "sra_standard": { name: "Shrinkage Reducing Admixture (SRA)", type: "sra", sg: 0.96, solids: 100.0, default_unit: "pct_cwt", default_dose: 1.5 }
 };
