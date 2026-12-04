@@ -31,19 +31,19 @@
           <h2 class="text-base font-bold text-indigo-300 flex items-center gap-2">
             <span>&#x2699;&#xFE0F;</span> Target-Driven Mix Generator (Inverse Solver)
           </h2>
-          <p class="text-xs text-slate-400">Select the materials you have available and your target properties. The engine will optimize proportions and load them below.</p>
+          <p class="text-xs text-slate-400">Check all materials in your shop. The solver will automatically pick only the subset needed to hit your targets cleanly.</p>
         </div>
         <button type="button" onclick="toggleGenerator()" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded border border-slate-700">Close &#x2715;</button>
       </div>
 
       <!-- Target Inputs -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs bg-slate-900/80 p-3.5 rounded-lg border border-slate-700/80">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs bg-slate-900/80 p-3.5 rounded-lg border border-slate-700/80">
         <div>
-          <label class="block text-slate-300 font-medium mb-1">Target 28-Day Strength (PSI)</label>
+          <label class="block text-slate-300 font-medium mb-1">Target Strength (PSI)</label>
           <input type="number" id="gen_target_psi" value="4500" step="100" min="200" max="25000" class="w-full bg-slate-950 border border-slate-600 rounded px-2.5 py-1.5 text-sky-300 font-bold focus:border-indigo-400 outline-none">
         </div>
         <div>
-          <label class="block text-slate-300 font-medium mb-1">Target Cured Density (lb/ft&sup3;)</label>
+          <label class="block text-slate-300 font-medium mb-1">Target Density (lb/ft&sup3;)</label>
           <input type="number" id="gen_target_density" value="75" step="1" min="20" max="165" class="w-full bg-slate-950 border border-slate-600 rounded px-2.5 py-1.5 text-emerald-300 font-bold focus:border-indigo-400 outline-none">
         </div>
         <div>
@@ -56,16 +56,24 @@
           </select>
         </div>
         <div>
-          <label class="block text-slate-300 font-medium mb-1">Workability / Paste Margin</label>
+          <label class="block text-slate-300 font-medium mb-1">Mix Complexity</label>
+          <select id="gen_complexity" class="w-full bg-slate-950 border border-slate-600 rounded px-2 py-1.5 text-slate-200 focus:border-indigo-400 outline-none">
+            <option value="minimal">Simple (Fewest Materials)</option>
+            <option value="balanced" selected>Balanced (Only What's Needed)</option>
+            <option value="uhpc">Multi-Modal (Allow Blends)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Workability / Paste</label>
           <select id="gen_workability" class="w-full bg-slate-950 border border-slate-600 rounded px-2 py-1.5 text-slate-200 focus:border-indigo-400 outline-none">
-            <option value="standard">Standard Castable (+2% Paste)</option>
+            <option value="standard">Standard (+2% Paste)</option>
             <option value="flowable">High Flow / SCC (+8% Paste)</option>
-            <option value="dry_pack">Zero-Slump / Dry Pack (-1% Paste)</option>
+            <option value="dry_pack">Zero-Slump (-1% Paste)</option>
           </select>
         </div>
         <div class="flex items-end">
-          <button type="button" onclick="runMixGenerator()" class="w-full bg-indigo-500 hover:bg-indigo-400 text-white font-bold py-2 px-4 rounded-lg transition shadow-lg">
-            Generate Mix Design
+          <button type="button" onclick="runMixGenerator()" class="w-full bg-indigo-500 hover:bg-indigo-400 text-white font-bold py-2 px-3 rounded-lg transition shadow-lg">
+            Generate Mix
           </button>
         </div>
       </div>
@@ -73,7 +81,7 @@
       <!-- Available Materials Inventory Selector -->
       <div class="space-y-2">
         <div class="flex flex-wrap justify-between items-center gap-2">
-          <span class="text-xs font-semibold text-slate-300">Available Materials on Hand (Check what you want the solver to use):</span>
+          <span class="text-xs font-semibold text-slate-300">Available Materials on Hand (Check everything in your inventory):</span>
           <div class="flex gap-2 text-[11px]">
             <button type="button" onclick="syncInventoryFromCurrent()" class="bg-slate-700 hover:bg-slate-600 text-sky-300 px-2.5 py-1 rounded transition">Check Current Table Items</button>
             <button type="button" onclick="clearInventorySelection()" class="bg-slate-700 hover:bg-slate-600 text-slate-300 px-2.5 py-1 rounded transition">Uncheck All</button>
@@ -1042,7 +1050,7 @@
     }
 
     // =========================================================================
-    // INVERSE MIX DESIGN GENERATOR & INVENTORY UI
+    // SPARSE / SELECTIVE INVERSE MIX DESIGN GENERATOR
     // =========================================================================
 
     function toggleGenerator() {
@@ -1119,14 +1127,23 @@
       document.querySelectorAll(".inv-checkbox").forEach(cb => cb.checked = false);
     }
 
+    // Distinguish primary structural cements from supplementary pozzolans/SCMs
+    const PRIMARY_CEMENTS = new Set([
+      "type_i_ii_cement",
+      "type_iii_cement",
+      "type_il_cement",
+      "csa_cement",
+      "fondu_cac"
+    ]);
+
     function getMaxDryCap(id) {
-      if (id === "silica_fume") return 18;
-      if (id === "metakaolin") return 20;
+      if (id === "silica_fume") return 16;
+      if (id === "metakaolin") return 18;
       if (id === "rice_husk_ash") return 15;
       if (id === "fly_ash_f" || id === "fly_ash_c") return 35;
-      if (id === "ggbfs_slag") return 50;
-      if (id === "cts_komponent" || id === "csa_cement") return 30;
-      return 85;
+      if (id === "ggbfs_slag") return 45;
+      if (id === "cts_komponent") return 25;
+      return 90;
     }
 
     function runMixGenerator() {
@@ -1134,6 +1151,7 @@
       const targetPsi = parseFloat(document.getElementById("gen_target_psi").value) || 4500;
       const targetDensity = parseFloat(document.getElementById("gen_target_density").value) || 75;
       const priority = document.getElementById("gen_priority").value;
+      const complexity = document.getElementById("gen_complexity").value;
       const workability = document.getElementById("gen_workability").value;
       const statusBox = document.getElementById("gen_status_box");
 
@@ -1157,50 +1175,110 @@
         return;
       }
 
+      const primaryCms = cmIds.filter(id => PRIMARY_CEMENTS.has(id));
+      const scmCms = cmIds.filter(id => !PRIMARY_CEMENTS.has(id));
+
       const base_air_pct = parseFloat(document.getElementById("base_air_pct").value) || 2.5;
       const bw_factor = parseFloat(document.getElementById("bw_factor").value) || 0.23;
       const cal_factor = parseFloat(document.getElementById("cal_factor").value) || 0.52;
       const minPasteMargin = workability === "flowable" ? 6.0 : (workability === "dry_pack" ? -1.5 : 1.5);
+
+      // Sparsity settings based on user's complexity preference
+      const minDryCutoff = complexity === "minimal" ? 5.0 : (complexity === "balanced" ? 3.0 : 1.5);
+      const itemPenaltyWeight = complexity === "minimal" ? 0.045 : (complexity === "balanced" ? 0.018 : 0.004);
+      const activeGateThreshold = complexity === "minimal" ? 0.55 : (complexity === "balanced" ? 0.42 : 0.25);
 
       function buildStateFromGenome(g) {
         let cmTotalShare = aggIds.length === 0 ? 100 : (25 + g.cmShare * 65);
         let aggTotalShare = 100 - cmTotalShare;
 
         let dryRows = [];
-        let rawCm = cmIds.map((id, i) => Math.max(0.05, g.cmWeights[i]));
-        let sumCm = rawCm.reduce((a, b) => a + b, 0);
-        cmIds.forEach((id, i) => {
-          let pct = (rawCm[i] / sumCm) * cmTotalShare;
+
+        // 1. Pick AT MOST ONE primary base cement (no redundant multi-cement blends)
+        let activeCmIds = [];
+        let rawCmWeights = [];
+
+        if (primaryCms.length > 0) {
+          let chosenPrimaryIdx = Math.min(primaryCms.length - 1, Math.floor(g.primaryCementPick * primaryCms.length));
+          activeCmIds.push(primaryCms[chosenPrimaryIdx]);
+          rawCmWeights.push(0.45 + g.primaryCementWeight * 0.55);
+
+          // Add SCMs only if their gate exceeds threshold
+          scmCms.forEach((id, idx) => {
+            if (g.scmGates[idx] > activeGateThreshold) {
+              activeCmIds.push(id);
+              rawCmWeights.push(0.05 + g.scmWeights[idx] * 0.45);
+            }
+          });
+        } else {
+          // User only checked SCMs/special cements (e.g., Komponent)
+          cmIds.forEach((id, idx) => {
+            if (idx === 0 || g.scmGates[idx] > activeGateThreshold) {
+              activeCmIds.push(id);
+              rawCmWeights.push(Math.max(0.1, g.scmWeights[idx]));
+            }
+          });
+        }
+
+        let sumCm = rawCmWeights.reduce((a, b) => a + b, 0);
+        activeCmIds.forEach((id, i) => {
+          let pct = (rawCmWeights[i] / sumCm) * cmTotalShare;
           pct = Math.min(getMaxDryCap(id), pct);
           let info = DRY_MATERIALS_DB[id];
           dryRows.push({ matType: info.type, id, pct, sg: info.sg, abs: info.absorption, d50: info.d50, crush: info.crush });
         });
 
+        // 2. Pick only the Aggregates / Fillers whose gates exceed threshold
         if (aggIds.length > 0) {
-          let rawAgg = aggIds.map((id, i) => Math.max(0.02, g.aggWeights[i]));
-          let sumAgg = rawAgg.reduce((a, b) => a + b, 0);
+          let activeAggs = [];
           aggIds.forEach((id, i) => {
-            let pct = (rawAgg[i] / sumAgg) * aggTotalShare;
-            let info = DRY_MATERIALS_DB[id];
-            dryRows.push({ matType: info.type, id, pct, sg: info.sg, abs: info.absorption, d50: info.d50, crush: info.crush });
+            if (g.aggGates[i] > activeGateThreshold) {
+              activeAggs.push({ id, weight: Math.max(0.05, g.aggWeights[i]) });
+            }
+          });
+          // Fallback: if all gates closed, pick the highest-gate aggregate
+          if (activeAggs.length === 0) {
+            let bestIdx = 0;
+            g.aggGates.forEach((val, idx) => { if (val > g.aggGates[bestIdx]) bestIdx = idx; });
+            activeAggs.push({ id: aggIds[bestIdx], weight: 1.0 });
+          }
+
+          let sumAgg = activeAggs.reduce((a, b) => a + b.weight, 0);
+          activeAggs.forEach(item => {
+            let pct = (item.weight / sumAgg) * aggTotalShare;
+            let info = DRY_MATERIALS_DB[item.id];
+            dryRows.push({ matType: info.type, id: item.id, pct, sg: info.sg, abs: info.absorption, d50: info.d50, crush: info.crush });
           });
         }
 
+        // Prune tiny trace dry ingredients below minDryCutoff and normalize to 100%
+        dryRows = dryRows.filter(r => r.pct >= minDryCutoff || r.matType === "cm" && dryRows.filter(x => x.matType === "cm").length === 1);
         let currentTot = dryRows.reduce((a, b) => a + b.pct, 0);
         dryRows.forEach(r => r.pct = (r.pct / currentTot) * 100.0);
 
-        let fibers = selectedFiberIds.map((id, i) => {
-          let info = FIBERS_DB[id];
-          let maxDose = info.default_unit === "lbs_yd3" ? 15 : 2.0;
-          let dose = g.fiberDoses[i] * maxDose;
-          return { fiberType: info.type, id, dose, unit: info.default_unit, sg: info.sg };
+        // 3. Fibers: only include if gate exceeds threshold and dose is meaningful
+        let fibers = [];
+        selectedFiberIds.forEach((id, i) => {
+          if (g.fiberGates[i] > activeGateThreshold + 0.1) {
+            let info = FIBERS_DB[id];
+            let maxDose = info.default_unit === "lbs_yd3" ? 12 : 1.75;
+            let dose = 0.15 + g.fiberDoses[i] * (maxDose - 0.15);
+            if ((info.default_unit === "pct_vol" && dose >= 0.15) || (info.default_unit === "lbs_yd3" && dose >= 0.75)) {
+              fibers.push({ fiberType: info.type, id, dose, unit: info.default_unit, sg: info.sg });
+            }
+          }
         });
 
-        let admixtures = selectedAdmIds.map((id, i) => {
-          let info = ADMIXTURES_DB[id];
-          let maxDose = info.type === "air_entrainer" ? 3.5 : (info.type === "foam_agent" ? 6.0 : (info.default_unit === "pct_cwt" ? 8.0 : 14.0));
-          let dose = g.admDoses[i] * maxDose;
-          return { admType: info.type, id, dose, unit: info.default_unit, sg: info.sg, solids: info.solids };
+        // 4. Admixtures: only include if gate exceeds threshold and dose is meaningful
+        let admixtures = [];
+        selectedAdmIds.forEach((id, i) => {
+          if (g.admGates[i] > activeGateThreshold) {
+            let info = ADMIXTURES_DB[id];
+            let maxDose = info.type === "air_entrainer" ? 3.5 : (info.type === "foam_agent" ? 6.0 : (info.default_unit === "pct_cwt" ? 8.0 : 14.0));
+            let minDose = info.default_unit === "pct_cwt" ? 0.15 : 0.4;
+            let dose = minDose + g.admDoses[i] * (maxDose - minDose);
+            admixtures.push({ admType: info.type, id, dose, unit: info.default_unit, sg: info.sg, solids: info.solids });
+          }
         });
 
         return {
@@ -1224,24 +1302,30 @@
 
         let loss = 0;
         if (priority === "balanced") {
-          loss = (psiErr * psiErr * 12.0) + (densErr * densErr * 15.0);
+          loss = (psiErr * psiErr * 14.0) + (densErr * densErr * 16.0);
         } else if (priority === "min_weight") {
-          let underStrength = res.predicted_psi < targetPsi ? Math.pow(psiErr, 2) * 30.0 : Math.abs(psiErr) * 0.5;
+          let underStrength = res.predicted_psi < targetPsi ? Math.pow(psiErr, 2) * 35.0 : Math.abs(psiErr) * 0.4;
           loss = underStrength + (res.cured_dry_density / 100.0) * 2.5;
         } else if (priority === "max_strength") {
-          let overWeight = res.cured_dry_density > targetDensity ? Math.pow(densErr, 2) * 30.0 : Math.abs(densErr) * 0.5;
+          let overWeight = res.cured_dry_density > targetDensity ? Math.pow(densErr, 2) * 35.0 : Math.abs(densErr) * 0.4;
           loss = overWeight - (res.predicted_psi / 10000.0) * 2.5;
         } else if (priority === "high_packing") {
           loss = (psiErr * psiErr * 6.0) + (densErr * densErr * 6.0) - (res.packResults.maxPacking * 4.0);
         }
 
+        // Workability / paste margin constraint
         if (res.packResults.excessPastePct < minPasteMargin) {
           loss += Math.pow(minPasteMargin - res.packResults.excessPastePct, 2) * 0.15;
         }
 
+        // Require PCE superplasticizer if w/cm is very low (< 0.30)
         if (st.gross_wcm < 0.30 && res.k_dispersion < 1.05) {
           loss += (0.30 - st.gross_wcm) * 15.0;
         }
+
+        // Simplicity penalty: reward using fewer materials when targets are already satisfied
+        const totalActiveItems = st.dryRows.length + st.fibers.length + st.admixtures.length;
+        loss += totalActiveItems * itemPenaltyWeight;
 
         return loss;
       }
@@ -1250,9 +1334,15 @@
         return {
           wcm: Math.random(),
           cmShare: Math.random(),
-          cmWeights: cmIds.map(() => Math.random()),
+          primaryCementPick: Math.random(),
+          primaryCementWeight: Math.random(),
+          scmGates: cmIds.map(() => Math.random()),
+          scmWeights: cmIds.map(() => Math.random()),
+          aggGates: aggIds.map(() => Math.random()),
           aggWeights: aggIds.map(() => Math.random()),
+          fiberGates: selectedFiberIds.map(() => Math.random()),
           fiberDoses: selectedFiberIds.map(() => Math.random()),
+          admGates: selectedAdmIds.map(() => Math.random()),
           admDoses: selectedAdmIds.map(() => Math.random())
         };
       }
@@ -1263,22 +1353,29 @@
         return {
           wcm: jit(g.wcm),
           cmShare: jit(g.cmShare),
-          cmWeights: g.cmWeights.map(jit),
+          primaryCementPick: Math.random() < 0.15 ? Math.random() : g.primaryCementPick,
+          primaryCementWeight: jit(g.primaryCementWeight),
+          scmGates: g.scmGates.map(jit),
+          scmWeights: g.scmWeights.map(jit),
+          aggGates: g.aggGates.map(jit),
           aggWeights: g.aggWeights.map(jit),
+          fiberGates: g.fiberGates.map(jit),
           fiberDoses: g.fiberDoses.map(jit),
+          admGates: g.admGates.map(jit),
           admDoses: g.admDoses.map(jit)
         };
       }
 
+      // Multi-start Hill Climbing Optimizer
       let bestGenome = randomGenome();
       let bestLoss = scoreGenome(bestGenome);
 
-      for (let restart = 0; restart < 16; restart++) {
+      for (let restart = 0; restart < 20; restart++) {
         let current = randomGenome();
         let currentLoss = scoreGenome(current);
 
-        for (let iter = 0; iter < 200; iter++) {
-          let stepSize = 0.35 * (1 - iter / 210) + 0.02;
+        for (let iter = 0; iter < 220; iter++) {
+          let stepSize = 0.35 * (1 - iter / 230) + 0.02;
           let candidate = mutateGenome(current, stepSize);
           let candLoss = scoreGenome(candidate);
           if (candLoss < currentLoss) {
@@ -1328,15 +1425,17 @@
         admixtures: admixtureRows
       });
 
+      const totalChecked = selectedDryIds.length + selectedFiberIds.length + selectedAdmIds.length;
+      const totalUsed = dryBlendRows.length + fiberRows.length + admixtureRows.length;
       const psiDiff = Math.abs(finalRes.predicted_psi - targetPsi) / targetPsi;
       const densDiff = Math.abs(finalRes.cured_dry_density - targetDensity) / targetDensity;
 
       if (psiDiff < 0.08 && densDiff < 0.08) {
         statusBox.className = "text-xs p-3 rounded-lg border bg-emerald-950/60 border-emerald-500/50 text-emerald-200";
-        statusBox.innerHTML = `<strong>Match Found!</strong> Generated a mix hitting <strong>${Math.round(finalRes.predicted_psi).toLocaleString()} PSI</strong> and <strong>${finalRes.cured_dry_density.toFixed(1)} lb/ft&sup3;</strong> cured density at <strong>w/cm = ${document.getElementById("w_cm").value}</strong>.`;
+        statusBox.innerHTML = `<strong>Match Found!</strong> Selected <strong>${totalUsed} of ${totalChecked}</strong> available materials to hit <strong>${Math.round(finalRes.predicted_psi).toLocaleString()} PSI</strong> and <strong>${finalRes.cured_dry_density.toFixed(1)} lb/ft&sup3;</strong> cured density at <strong>w/cm = ${document.getElementById("w_cm").value}</strong>.`;
       } else {
         statusBox.className = "text-xs p-3 rounded-lg border bg-amber-950/60 border-amber-500/50 text-amber-200";
-        statusBox.innerHTML = `<strong>Closest Physical Compromise Loaded:</strong> Achieved <strong>${Math.round(finalRes.predicted_psi).toLocaleString()} PSI</strong> and <strong>${finalRes.cured_dry_density.toFixed(1)} lb/ft&sup3;</strong>. (Tip: If your target density is very low, ensure lightweight microspheres like 3M Glass Bubbles, Poraver, or Foaming Agent are checked in your available materials.)`;
+        statusBox.innerHTML = `<strong>Closest Physical Compromise Loaded:</strong> Used <strong>${totalUsed} of ${totalChecked}</strong> materials to achieve <strong>${Math.round(finalRes.predicted_psi).toLocaleString()} PSI</strong> and <strong>${finalRes.cured_dry_density.toFixed(1)} lb/ft&sup3;</strong>. (Tip: If your target density is very low, ensure lightweight microspheres like 3M Glass Bubbles, Poraver, or Foaming Agent are checked.)`;
       }
       statusBox.classList.remove("hidden");
     }
