@@ -13,13 +13,81 @@
     <header class="border-b border-slate-700 pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
       <div>
         <h1 class="text-2xl md:text-3xl font-bold text-sky-400">Concrete Mix Designer & Engine</h1>
-        <p class="text-xs md:text-sm text-slate-400">Multi-Phase Density, Particle Packing Physics, Fiber Dosing & Admixture Strength Engine</p>
+        <p class="text-xs md:text-sm text-slate-400">Multi-Phase Density, Particle Packing Physics, Fiber Dosing & Inverse Mix Optimizer</p>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" onclick="toggleGenerator()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs md:text-sm px-4 py-2 rounded-lg transition shadow-md flex items-center gap-1.5">
+          <span>&#x2728;</span> Auto-Design from Targets
+        </button>
         <button type="button" onclick="resetDefaults()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-3 py-2 rounded-lg transition">Reset Defaults</button>
         <button type="button" onclick="calculate()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs md:text-sm px-5 py-2 rounded-lg transition">Recalculate</button>
       </div>
     </header>
+
+    <!-- Inverse Mix Design Generator Drawer -->
+    <section id="generator_panel" class="hidden bg-slate-800/95 border border-indigo-500/50 rounded-xl p-5 shadow-2xl space-y-5">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-700 pb-3 gap-2">
+        <div>
+          <h2 class="text-base font-bold text-indigo-300 flex items-center gap-2">
+            <span>&#x2699;&#xFE0F;</span> Target-Driven Mix Generator (Inverse Solver)
+          </h2>
+          <p class="text-xs text-slate-400">Select the materials you have available and your target properties. The engine will optimize proportions and load them below.</p>
+        </div>
+        <button type="button" onclick="toggleGenerator()" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded border border-slate-700">Close &#x2715;</button>
+      </div>
+
+      <!-- Target Inputs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs bg-slate-900/80 p-3.5 rounded-lg border border-slate-700/80">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Target 28-Day Strength (PSI)</label>
+          <input type="number" id="gen_target_psi" value="4500" step="100" min="200" max="25000" class="w-full bg-slate-950 border border-slate-600 rounded px-2.5 py-1.5 text-sky-300 font-bold focus:border-indigo-400 outline-none">
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Target Cured Density (lb/ft&sup3;)</label>
+          <input type="number" id="gen_target_density" value="75" step="1" min="20" max="165" class="w-full bg-slate-950 border border-slate-600 rounded px-2.5 py-1.5 text-emerald-300 font-bold focus:border-indigo-400 outline-none">
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Optimization Priority</label>
+          <select id="gen_priority" class="w-full bg-slate-950 border border-slate-600 rounded px-2 py-1.5 text-slate-200 focus:border-indigo-400 outline-none">
+            <option value="balanced">Hit Both Targets Closely</option>
+            <option value="min_weight">Minimize Weight (Meet Min PSI)</option>
+            <option value="max_strength">Maximize Strength (Cap Max Density)</option>
+            <option value="high_packing">Maximize Particle Packing</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Workability / Paste Margin</label>
+          <select id="gen_workability" class="w-full bg-slate-950 border border-slate-600 rounded px-2 py-1.5 text-slate-200 focus:border-indigo-400 outline-none">
+            <option value="standard">Standard Castable (+2% Paste)</option>
+            <option value="flowable">High Flow / SCC (+8% Paste)</option>
+            <option value="dry_pack">Zero-Slump / Dry Pack (-1% Paste)</option>
+          </select>
+        </div>
+        <div class="flex items-end">
+          <button type="button" onclick="runMixGenerator()" class="w-full bg-indigo-500 hover:bg-indigo-400 text-white font-bold py-2 px-4 rounded-lg transition shadow-lg">
+            Generate Mix Design
+          </button>
+        </div>
+      </div>
+
+      <!-- Available Materials Inventory Selector -->
+      <div class="space-y-2">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <span class="text-xs font-semibold text-slate-300">Available Materials on Hand (Check what you want the solver to use):</span>
+          <div class="flex gap-2 text-[11px]">
+            <button type="button" onclick="syncInventoryFromCurrent()" class="text-sky-400 hover:underline">Check Current Table Items</button>
+            <span class="text-slate-600">|</span>
+            <button type="button" onclick="clearInventorySelection()" class="text-slate-400 hover:underline">Uncheck All</button>
+          </div>
+        </div>
+        <div id="gen_inventory_grid" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <!-- Populated dynamically from materials.js -->
+        </div>
+      </div>
+
+      <!-- Solver Status / Feedback Banner -->
+      <div id="gen_status_box" class="hidden text-xs p-3 rounded-lg border"></div>
+    </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       
@@ -51,12 +119,15 @@
 
         <!-- Dry Blend Ingredients Table -->
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
-          <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+          <div class="flex flex-wrap justify-between items-center border-b border-slate-700 pb-2 gap-2">
             <div>
               <h2 class="text-sm font-semibold text-sky-300">Dry Ingredients & Fillers</h2>
               <p class="text-[11px] text-slate-400">CMs, aggregates, microspheres, and dry fillers (normalized to 100% dry matrix weight)</p>
             </div>
-            <button type="button" onclick="addDryRow()" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3 py-1.5 rounded transition">+ Add Dry Material</button>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="normalizeDryWeights()" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-2.5 py-1.5 rounded transition">Normalize 100%</button>
+              <button type="button" onclick="addDryRow()" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3 py-1.5 rounded transition">+ Add Dry Material</button>
+            </div>
           </div>
           
           <div class="overflow-x-auto">
@@ -149,7 +220,7 @@
 
       </div>
 
-      <!-- Right Column: Outputs, Particle Packing & Diagnostics -->
+      <!-- Right Column: Outputs, Batch Weights, Particle Packing & Diagnostics -->
       <div class="space-y-6">
         
         <!-- Key Performance Indicators -->
@@ -179,6 +250,27 @@
               </div>
               <span class="text-2xl font-black text-sky-300"><span id="out_psi">0</span> <span class="text-xs font-normal">PSI</span></span>
             </div>
+          </div>
+        </div>
+
+        <!-- Batch Yield & Scale Weights Card -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-emerald-500/30 space-y-3 text-xs">
+          <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+            <h3 class="font-semibold text-emerald-300">Batch Recipe Weights</h3>
+            <div class="flex items-center gap-1.5">
+              <input type="number" id="batch_vol_input" value="1.0" step="0.25" min="0.01" oninput="calculate()" class="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right text-emerald-300 font-bold outline-none">
+              <select id="batch_vol_unit" onchange="calculate()" class="bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-slate-300 outline-none">
+                <option value="ft3">ft&sup3;</option>
+                <option value="yd3">yd&sup3;</option>
+              </select>
+            </div>
+          </div>
+          <div id="batch_recipe_list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+          <div class="border-t border-slate-700 pt-2 flex justify-between font-bold text-slate-200">
+            <span>Total Batch Wet Weight:</span>
+            <span id="out_total_batch_lbs" class="text-emerald-400">0.0 lbs</span>
           </div>
         </div>
 
@@ -297,6 +389,15 @@
 
     function resetDefaults() {
       location.reload();
+    }
+
+    function normalizeDryWeights() {
+      let tot = dryBlendRows.reduce((a, b) => a + (parseFloat(b.pct) || 0), 0);
+      if (tot <= 0) return;
+      dryBlendRows.forEach(r => {
+        r.pct = parseFloat(((r.pct / tot) * 100).toFixed(2));
+      });
+      renderDryTable();
     }
 
     function getProductsForDryType(typeKey) {
@@ -476,29 +577,20 @@
       calculate();
     }
 
-    // Dry Material Row Controls
+    // Row Controls
     function onDryTypeChange(idx, newType) {
       dryBlendRows[idx].matType = newType;
       let available = getProductsForDryType(newType);
       if (available.length > 0) {
-        let firstMat = available[0];
-        let info = DRY_MATERIALS_DB[firstMat];
-        dryBlendRows[idx].id = firstMat;
-        dryBlendRows[idx].sg = info.sg;
-        dryBlendRows[idx].abs = info.absorption;
-        dryBlendRows[idx].d50 = info.d50;
-        dryBlendRows[idx].crush = info.crush;
+        let info = DRY_MATERIALS_DB[available[0]];
+        Object.assign(dryBlendRows[idx], { id: available[0], sg: info.sg, abs: info.absorption, d50: info.d50, crush: info.crush });
       }
       renderDryTable();
     }
 
     function onDryProductChange(idx, matId) {
       let info = DRY_MATERIALS_DB[matId];
-      dryBlendRows[idx].id = matId;
-      dryBlendRows[idx].sg = info.sg;
-      dryBlendRows[idx].abs = info.absorption;
-      dryBlendRows[idx].d50 = info.d50;
-      dryBlendRows[idx].crush = info.crush;
+      Object.assign(dryBlendRows[idx], { id: matId, sg: info.sg, abs: info.absorption, d50: info.d50, crush: info.crush });
       renderDryTable();
     }
 
@@ -521,27 +613,19 @@
       renderDryTable();
     }
 
-    // Fiber Row Controls
     function onFiberTypeChange(idx, newType) {
       fiberRows[idx].fiberType = newType;
       let available = getProductsForFiberType(newType);
       if (available.length > 0) {
-        let firstMat = available[0];
-        let info = FIBERS_DB[firstMat];
-        fiberRows[idx].id = firstMat;
-        fiberRows[idx].sg = info.sg;
-        fiberRows[idx].unit = info.default_unit;
-        fiberRows[idx].dose = info.default_dose;
+        let info = FIBERS_DB[available[0]];
+        Object.assign(fiberRows[idx], { id: available[0], sg: info.sg, unit: info.default_unit, dose: info.default_dose });
       }
       renderFiberTable();
     }
 
     function onFiberProductChange(idx, matId) {
       let info = FIBERS_DB[matId];
-      fiberRows[idx].id = matId;
-      fiberRows[idx].sg = info.sg;
-      fiberRows[idx].unit = info.default_unit;
-      fiberRows[idx].dose = info.default_dose;
+      Object.assign(fiberRows[idx], { id: matId, sg: info.sg, unit: info.default_unit, dose: info.default_dose });
       renderFiberTable();
     }
 
@@ -560,29 +644,19 @@
       renderFiberTable();
     }
 
-    // Admixture Row Controls
     function onAdmTypeChange(idx, newType) {
       admixtureRows[idx].admType = newType;
       let available = getProductsForAdmType(newType);
       if (available.length > 0) {
-        let firstMat = available[0];
-        let info = ADMIXTURES_DB[firstMat];
-        admixtureRows[idx].id = firstMat;
-        admixtureRows[idx].sg = info.sg;
-        admixtureRows[idx].solids = info.solids;
-        admixtureRows[idx].unit = info.default_unit;
-        admixtureRows[idx].dose = info.default_dose;
+        let info = ADMIXTURES_DB[available[0]];
+        Object.assign(admixtureRows[idx], { id: available[0], sg: info.sg, solids: info.solids, unit: info.default_unit, dose: info.default_dose });
       }
       renderAdmTable();
     }
 
     function onAdmProductChange(idx, matId) {
       let info = ADMIXTURES_DB[matId];
-      admixtureRows[idx].id = matId;
-      admixtureRows[idx].sg = info.sg;
-      admixtureRows[idx].solids = info.solids;
-      admixtureRows[idx].unit = info.default_unit;
-      admixtureRows[idx].dose = info.default_dose;
+      Object.assign(admixtureRows[idx], { id: matId, sg: info.sg, solids: info.solids, unit: info.default_unit, dose: info.default_dose });
       renderAdmTable();
     }
 
@@ -654,17 +728,13 @@
       };
     }
 
-    function calculate() {
-      const gross_wcm = parseFloat(document.getElementById("w_cm").value) || 0.26;
-      const base_air_pct = parseFloat(document.getElementById("base_air_pct").value) || 2.5;
-      const bw_factor = parseFloat(document.getElementById("bw_factor").value) || 0.23;
-      const cal_factor = parseFloat(document.getElementById("cal_factor").value) || 0.52;
-
+    // Pure Physics Evaluation Engine (Used by both UI and Inverse Optimizer)
+    function evaluateMixDesign(state) {
+      const { gross_wcm, base_air_pct, bw_factor, cal_factor, dryRows, fibers, admixtures } = state;
       const WATER_DENSITY = 62.427; // lb/ft3
-      let tot_dry_pct = dryBlendRows.reduce((a, b) => a + (parseFloat(b.pct) || 0), 0);
-      if (tot_dry_pct === 0) return;
+      let tot_dry_pct = dryRows.reduce((a, b) => a + (parseFloat(b.pct) || 0), 0);
+      if (tot_dry_pct <= 0) return null;
 
-      // 1. Calculate CM Weight, Dry Volumes, Particle Sizes & Aggregate Absorption
       let dry_vols = [];
       let cm_wt = 0;
       let k_cm_num = 0;
@@ -672,13 +742,21 @@
       let agg_strength_weighted = 0;
       let total_abs_water_wt = 0;
       let packingParticles = [];
+      let normalizedDryItems = [];
 
-      dryBlendRows.forEach(r => {
+      dryRows.forEach(r => {
         let normalized_pct = (r.pct / tot_dry_pct) * 100.0;
-        let info = (typeof DRY_MATERIALS_DB !== 'undefined' && DRY_MATERIALS_DB[r.id]) || { is_cm: (r.matType === 'cm'), efficiency: 1.0, phi: 0.62 };
+        let info = (typeof DRY_MATERIALS_DB !== 'undefined' && DRY_MATERIALS_DB[r.id]) || { name: r.id, is_cm: (r.matType === 'cm'), efficiency: 1.0, phi: 0.62 };
         let sg = Math.max(0.01, parseFloat(r.sg) || 1.0);
         let vol = normalized_pct / (sg * WATER_DENSITY);
         dry_vols.push(vol);
+
+        normalizedDryItems.push({
+          id: r.id,
+          name: info.name || r.id,
+          matType: r.matType,
+          wt_per_100: normalized_pct
+        });
 
         let abs_pct = parseFloat(r.abs) || 0;
         total_abs_water_wt += normalized_pct * (abs_pct / 100.0);
@@ -701,7 +779,6 @@
 
       let tot_dry_vol = dry_vols.reduce((a, b) => a + b, 0);
 
-      // 2. Process Chemical Admixtures
       let adm_liquid_wt = 0;
       let adm_solid_wt = 0;
       let adm_vol = 0;
@@ -710,11 +787,12 @@
       let wr_dosage_factor = 0;
       let polymer_solid_wt = 0;
       let accel_factor = 0;
+      let normalizedAdmItems = [];
 
       let cm_cwt = cm_wt / 100.0;
 
-      admixtureRows.forEach(adm => {
-        let info = (typeof ADMIXTURES_DB !== 'undefined' && ADMIXTURES_DB[adm.id]) || { type: adm.admType };
+      admixtures.forEach(adm => {
+        let info = (typeof ADMIXTURES_DB !== 'undefined' && ADMIXTURES_DB[adm.id]) || { name: adm.id, type: adm.admType };
         let dose = parseFloat(adm.dose) || 0;
         let total_adm_wt = 0;
 
@@ -726,6 +804,11 @@
         } else {
           total_adm_wt = (dose / 100.0) * cm_wt;
         }
+
+        normalizedAdmItems.push({
+          name: info.name || adm.id,
+          wt_per_100: total_adm_wt
+        });
 
         let solids_fraction = (adm.solids || 0) / 100.0;
         let solids_wt = total_adm_wt * solids_fraction;
@@ -754,7 +837,6 @@
         }
       });
 
-      // 3. Water Balance & Base Matrix Volume (before fibers)
       let added_batch_water_wt = cm_wt * gross_wcm;
       let gross_total_water_wt = added_batch_water_wt + adm_liquid_wt;
       let net_free_water_wt = Math.max(0, gross_total_water_wt - total_abs_water_wt);
@@ -768,13 +850,13 @@
       let matrix_batch_vol = matrix_solid_vol / (1.0 - (total_air_pct / 100.0));
       let air_vol = matrix_batch_vol - matrix_solid_vol;
 
-      // 4. Process Dedicated Fiber Dosing (% Volume or lbs/yd3)
       let tot_fiber_vol_frac = 0;
       let fiber_wt_in_batch = 0;
       let k_fiber = 1.0;
+      let normalizedFiberItems = [];
 
-      fiberRows.forEach(fib => {
-        let info = (typeof FIBERS_DB !== 'undefined' && FIBERS_DB[fib.id]) || { strength_factor: 1.05 };
+      fibers.forEach(fib => {
+        let info = (typeof FIBERS_DB !== 'undefined' && FIBERS_DB[fib.id]) || { name: fib.id, strength_factor: 1.05 };
         let dose = parseFloat(fib.dose) || 0;
         let sg = Math.max(0.1, parseFloat(fib.sg) || 1.0);
         let fib_vol_frac = 0;
@@ -782,18 +864,20 @@
         if (fib.unit === "pct_vol") {
           fib_vol_frac = dose / 100.0;
         } else {
-          // lbs per yd3 -> 1 yd3 = 27 ft3
           let lbs_per_ft3 = dose / 27.0;
           fib_vol_frac = lbs_per_ft3 / (sg * WATER_DENSITY);
         }
 
         tot_fiber_vol_frac += fib_vol_frac;
-
-        // Calculate weight of fiber relative to current batch volume
         let fib_vol_ft3 = (fib_vol_frac / Math.max(0.5, 1.0 - fib_vol_frac)) * matrix_batch_vol;
-        fiber_wt_in_batch += fib_vol_ft3 * (sg * WATER_DENSITY);
+        let f_wt = fib_vol_ft3 * (sg * WATER_DENSITY);
+        fiber_wt_in_batch += f_wt;
 
-        // Confinement / bridging strength contribution (peaks around 1.5 - 2.0% volume)
+        normalizedFiberItems.push({
+          name: info.name || fib.id,
+          wt_per_100: f_wt
+        });
+
         let eff_vf = Math.min(0.03, fib_vol_frac);
         let bonus = ((info.strength_factor || 1.08) - 1.0) * (eff_vf / 0.01);
         k_fiber += bonus;
@@ -803,18 +887,14 @@
       let total_batch_vol = matrix_batch_vol / Math.max(0.7, 1.0 - tot_fiber_vol_frac);
       let scale = 1.0 / total_batch_vol;
 
-      // Multi-Phase Densities (including Fiber weight and volume)
       let wet_density = (100.0 + added_batch_water_wt + adm_solid_wt + adm_liquid_wt + fiber_wt_in_batch) * scale;
       let cured_dry_density = (100.0 + (cm_wt * bw_factor) + adm_solid_wt + fiber_wt_in_batch) * scale;
       let oven_dry_density = (100.0 + adm_solid_wt + fiber_wt_in_batch) * scale;
-
       let tot_fiber_lbs_yd3 = (fiber_wt_in_batch * scale) * 27.0;
 
-      // 5. Run Particle Packing Engine
       let fluid_and_air_vol = free_water_vol + adm_vol + air_vol;
       let packResults = computeParticlePacking(packingParticles, tot_dry_vol, fluid_and_air_vol, pce_dosage_factor);
 
-      // 6. Multi-Factor Strength Mechanics Model
       let base_strength = 16000.0 / Math.pow(6.5, net_w_cm);
       let k_cm = cm_wt > 0 ? (k_cm_num / cm_wt) : 1.0;
       let k_density = Math.pow(Math.max(10.0, cured_dry_density) / 145.0, 0.82);
@@ -830,36 +910,73 @@
       let k_agg = matrix_solid_vol > 0 ? ((agg_strength_weighted + paste_vol) / matrix_solid_vol) : 1.0;
 
       let predicted_psi = base_strength * k_cm * k_density * k_air * k_polymer * k_dispersion * k_accel * k_agg * k_fiber * packResults.kPack * cal_factor;
-      let predicted_mpa = predicted_psi * 0.00689476;
 
-      // Update UI Performance Outputs
-      document.getElementById("out_wet_density").innerText = wet_density.toFixed(1);
-      document.getElementById("out_cured_density").innerText = cured_dry_density.toFixed(1);
-      document.getElementById("out_oven_density").innerText = oven_dry_density.toFixed(1);
-      document.getElementById("out_psi").innerText = Math.round(predicted_psi).toLocaleString();
-      document.getElementById("out_mpa").innerText = predicted_mpa.toFixed(2) + " MPa";
+      return {
+        wet_density,
+        cured_dry_density,
+        oven_dry_density,
+        predicted_psi,
+        predicted_mpa: predicted_psi * 0.00689476,
+        tot_fiber_vol_frac,
+        tot_fiber_lbs_yd3,
+        packResults,
+        total_abs_water_wt,
+        total_air_pct,
+        gross_wcm,
+        net_w_cm,
+        k_agg,
+        k_fiber,
+        k_air,
+        k_dispersion,
+        k_polymer,
+        k_accel,
+        scale,
+        added_batch_water_wt,
+        normalizedDryItems,
+        normalizedAdmItems,
+        normalizedFiberItems
+      };
+    }
 
-      // Update Fiber Totals
-      document.getElementById("out_tot_fiber_vol").innerText = (tot_fiber_vol_frac * 100.0).toFixed(2) + "%";
-      document.getElementById("out_tot_fiber_lbs").innerText = tot_fiber_lbs_yd3.toFixed(1) + " lbs/yd³";
+    function calculate() {
+      const state = {
+        gross_wcm: parseFloat(document.getElementById("w_cm").value) || 0.26,
+        base_air_pct: parseFloat(document.getElementById("base_air_pct").value) || 2.5,
+        bw_factor: parseFloat(document.getElementById("bw_factor").value) || 0.23,
+        cal_factor: parseFloat(document.getElementById("cal_factor").value) || 0.52,
+        dryRows: dryBlendRows,
+        fibers: fiberRows,
+        admixtures: admixtureRows
+      };
 
-      // Update Particle Packing Card
-      let packPct = (packResults.maxPacking * 100.0).toFixed(1);
+      const res = evaluateMixDesign(state);
+      if (!res) return;
+
+      document.getElementById("out_wet_density").innerText = res.wet_density.toFixed(1);
+      document.getElementById("out_cured_density").innerText = res.cured_dry_density.toFixed(1);
+      document.getElementById("out_oven_density").innerText = res.oven_dry_density.toFixed(1);
+      document.getElementById("out_psi").innerText = Math.round(res.predicted_psi).toLocaleString();
+      document.getElementById("out_mpa").innerText = res.predicted_mpa.toFixed(2) + " MPa";
+
+      document.getElementById("out_tot_fiber_vol").innerText = (res.tot_fiber_vol_frac * 100.0).toFixed(2) + "%";
+      document.getElementById("out_tot_fiber_lbs").innerText = res.tot_fiber_lbs_yd3.toFixed(1) + " lbs/yd³";
+
+      let packPct = (res.packResults.maxPacking * 100.0).toFixed(1);
       document.getElementById("out_pack_density").innerText = packPct + "%";
       document.getElementById("pack_progress_bar").style.width = Math.min(100, packPct) + "%";
-      document.getElementById("out_void_frac").innerText = (packResults.voidFrac * 100.0).toFixed(1) + "%";
-      document.getElementById("out_size_span").innerText = Math.round(packResults.span).toLocaleString() + "x";
+      document.getElementById("out_void_frac").innerText = (res.packResults.voidFrac * 100.0).toFixed(1) + "%";
+      document.getElementById("out_size_span").innerText = Math.round(res.packResults.span).toLocaleString() + "x";
       
-      let epSign = packResults.excessPastePct >= 0 ? "+" : "";
+      let epSign = res.packResults.excessPastePct >= 0 ? "+" : "";
       let epEl = document.getElementById("out_excess_paste");
-      epEl.innerText = epSign + packResults.excessPastePct.toFixed(1) + "%";
-      epEl.className = packResults.excessPastePct >= 0 ? "text-emerald-300" : "text-rose-400";
+      epEl.innerText = epSign + res.packResults.excessPastePct.toFixed(1) + "%";
+      epEl.className = res.packResults.excessPastePct >= 0 ? "text-emerald-300" : "text-rose-400";
 
       let badgeEl = document.getElementById("pack_badge");
-      if (packResults.excessPastePct < -2.0) {
+      if (res.packResults.excessPastePct < -2.0) {
         badgeEl.innerText = "Void Starved";
         badgeEl.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300";
-      } else if (packResults.maxPacking >= 0.74) {
+      } else if (res.packResults.maxPacking >= 0.74) {
         badgeEl.innerText = "High Density Pack";
         badgeEl.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300";
       } else {
@@ -867,19 +984,354 @@
         badgeEl.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300";
       }
 
-      document.getElementById("out_k_pack").innerText = packResults.kPack.toFixed(3);
+      document.getElementById("out_k_pack").innerText = res.packResults.kPack.toFixed(3);
+      document.getElementById("out_tot_abs_wt").innerText = res.total_abs_water_wt.toFixed(2) + " lbs / 100 lbs dry";
+      document.getElementById("out_tot_air").innerText = res.total_air_pct.toFixed(1) + "%";
+      document.getElementById("out_gross_wcm").innerText = res.gross_wcm.toFixed(3);
+      document.getElementById("out_net_wcm").innerText = res.net_w_cm.toFixed(3);
+      document.getElementById("out_k_agg").innerText = res.k_agg.toFixed(3);
+      document.getElementById("out_k_fiber").innerText = res.k_fiber.toFixed(3);
+      document.getElementById("out_k_air").innerText = res.k_air.toFixed(3);
+      document.getElementById("out_k_disp").innerText = res.k_dispersion.toFixed(3);
+      document.getElementById("out_k_poly").innerText = res.k_polymer.toFixed(3);
+      document.getElementById("out_k_acc").innerText = res.k_accel.toFixed(3);
 
-      // Update Diagnostics
-      document.getElementById("out_tot_abs_wt").innerText = total_abs_water_wt.toFixed(2) + " lbs / 100 lbs dry";
-      document.getElementById("out_tot_air").innerText = total_air_pct.toFixed(1) + "%";
-      document.getElementById("out_gross_wcm").innerText = gross_wcm.toFixed(3);
-      document.getElementById("out_net_wcm").innerText = net_w_cm.toFixed(3);
-      document.getElementById("out_k_agg").innerText = k_agg.toFixed(3);
-      document.getElementById("out_k_fiber").innerText = k_fiber.toFixed(3);
-      document.getElementById("out_k_air").innerText = k_air.toFixed(3);
-      document.getElementById("out_k_disp").innerText = k_dispersion.toFixed(3);
-      document.getElementById("out_k_poly").innerText = k_polymer.toFixed(3);
-      document.getElementById("out_k_acc").innerText = k_accel.toFixed(3);
+      // Update Batch Yield Recipe Card
+      updateBatchWeightsUI(res);
+    }
+
+    function updateBatchWeightsUI(res) {
+      const volVal = parseFloat(document.getElementById("batch_vol_input").value) || 1.0;
+      const volUnit = document.getElementById("batch_vol_unit").value;
+      const targetFt3 = volUnit === "yd3" ? volVal * 27.0 : volVal;
+      const mult = res.scale * targetFt3;
+
+      const listEl = document.getElementById("batch_recipe_list");
+      let rowsHtml = "";
+      let totalLbs = 0;
+
+      res.normalizedDryItems.forEach(item => {
+        let lbs = item.wt_per_100 * mult;
+        totalLbs += lbs;
+        rowsHtml += `<div class="flex justify-between text-slate-300"><span class="truncate pr-2">${item.name}</span><span class="font-mono text-sky-300 shrink-0">${lbs.toFixed(2)} lbs</span></div>`;
+      });
+
+      let waterLbs = res.added_batch_water_wt * mult;
+      totalLbs += waterLbs;
+      rowsHtml += `<div class="flex justify-between text-slate-300"><span class="truncate pr-2">Mix Water (Gross)</span><span class="font-mono text-cyan-300 shrink-0">${waterLbs.toFixed(2)} lbs</span></div>`;
+
+      res.normalizedFiberItems.forEach(item => {
+        let lbs = item.wt_per_100 * mult;
+        totalLbs += lbs;
+        rowsHtml += `<div class="flex justify-between text-slate-300"><span class="truncate pr-2">${item.name}</span><span class="font-mono text-amber-300 shrink-0">${lbs.toFixed(3)} lbs</span></div>`;
+      });
+
+      res.normalizedAdmItems.forEach(item => {
+        let lbs = item.wt_per_100 * mult;
+        totalLbs += lbs;
+        rowsHtml += `<div class="flex justify-between text-slate-300"><span class="truncate pr-2">${item.name}</span><span class="font-mono text-emerald-300 shrink-0">${lbs.toFixed(3)} lbs</span></div>`;
+      });
+
+      listEl.innerHTML = rowsHtml;
+      document.getElementById("out_total_batch_lbs").innerText = totalLbs.toFixed(2) + " lbs";
+    }
+
+    // =========================================================================
+    // INVERSE MIX DESIGN GENERATOR & INVENTORY UI
+    // =========================================================================
+
+    function toggleGenerator() {
+      const panel = document.getElementById("generator_panel");
+      panel.classList.toggle("hidden");
+      if (!panel.classList.contains("hidden") && document.getElementById("gen_inventory_grid").innerHTML.trim() === "") {
+        buildInventoryChecklist();
+        syncInventoryFromCurrent();
+      }
+    }
+
+    function buildInventoryChecklist() {
+      const grid = document.getElementById("gen_inventory_grid");
+      if (typeof DRY_MATERIALS_DB === 'undefined') return;
+
+      const categories = [
+        { title: "Cementitious & SCMs", color: "text-sky-300", group: "dry", keys: Object.keys(DRY_MATERIALS_DB).filter(k => DRY_MATERIALS_DB[k].type === "cm"), db: DRY_MATERIALS_DB },
+        { title: "Aggregates & Microspheres", color: "text-indigo-300", group: "dry", keys: Object.keys(DRY_MATERIALS_DB).filter(k => DRY_MATERIALS_DB[k].type !== "cm"), db: DRY_MATERIALS_DB },
+        { title: "Fibers", color: "text-amber-300", group: "fiber", keys: Object.keys(FIBERS_DB), db: FIBERS_DB },
+        { title: "Admixtures", color: "text-emerald-300", group: "adm", keys: Object.keys(ADMIXTURES_DB), db: ADMIXTURES_DB }
+      ];
+
+      grid.innerHTML = categories.map(cat => `
+        <div class="bg-slate-900/90 border border-slate-700 rounded-lg p-2.5 flex flex-col">
+          <div class="font-semibold ${cat.color} border-b border-slate-800 pb-1.5 mb-2">${cat.title}</div>
+          <div class="space-y-1 max-h-44 overflow-y-auto pr-1">
+            ${cat.keys.map(k => `
+              <label class="flex items-center gap-2 text-slate-300 hover:text-white cursor-pointer py-0.5">
+                <input type="checkbox" class="inv-checkbox rounded bg-slate-950 border-slate-600 text-indigo-500" data-group="${cat.group}" data-id="${k}">
+                <span class="truncate" title="${cat.db[k].name}">${cat.db[k].name}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function syncInventoryFromCurrent() {
+      clearInventorySelection();
+      const activeDry = new Set(dryBlendRows.map(r => r.id));
+      const activeFib = new Set(fiberRows.map(r => r.id));
+      const activeAdm = new Set(admixtureRows.map(r => r.id));
+
+      document.querySelectorAll(".inv-checkbox").forEach(cb => {
+        const grp = cb.dataset.group;
+        const id = cb.dataset.id;
+        if ((grp === "dry" && activeDry.has(id)) ||
+            (grp === "fiber" && activeFib.has(id)) ||
+            (grp === "adm" && activeAdm.has(id))) {
+          cb.checked = true;
+        }
+      });
+    }
+
+    function clearInventorySelection() {
+      document.querySelectorAll(".inv-checkbox").forEach(cb => cb.checked = false);
+    }
+
+    // Caps for supplementary materials so the solver produces realistic concrete chemistry
+    function getMaxDryCap(id) {
+      if (id === "silica_fume") return 18;
+      if (id === "metakaolin") return 20;
+      if (id === "rice_husk_ash") return 15;
+      if (id === "fly_ash_f" || id === "fly_ash_c") return 35;
+      if (id === "ggbfs_slag") return 50;
+      if (id === "cts_komponent" || id === "csa_cement") return 30;
+      return 85;
+    }
+
+    function runMixGenerator() {
+      const targetPsi = parseFloat(document.getElementById("gen_target_psi").value) || 4500;
+      const targetDensity = parseFloat(document.getElementById("gen_target_density").value) || 75;
+      const priority = document.getElementById("gen_priority").value;
+      const workability = document.getElementById("gen_workability").value;
+      const statusBox = document.getElementById("gen_status_box");
+
+      // Gather selected inventory
+      const selectedDryIds = [];
+      const selectedFiberIds = [];
+      const selectedAdmIds = [];
+
+      document.querySelectorAll(".inv-checkbox:checked").forEach(cb => {
+        if (cb.dataset.group === "dry") selectedDryIds.push(cb.dataset.id);
+        if (cb.dataset.group === "fiber") selectedFiberIds.push(cb.dataset.id);
+        if (cb.dataset.group === "adm") selectedAdmIds.push(cb.dataset.id);
+      });
+
+      const cmIds = selectedDryIds.filter(id => DRY_MATERIALS_DB[id].type === "cm");
+      const aggIds = selectedDryIds.filter(id => DRY_MATERIALS_DB[id].type !== "cm");
+
+      if (cmIds.length === 0) {
+        statusBox.className = "text-xs p-3 rounded-lg border bg-rose-950/60 border-rose-500/50 text-rose-200";
+        statusBox.innerText = "Please select at least one Cementitious Material (CM) so the mix can bind and gain strength.";
+        statusBox.classList.remove("hidden");
+        return;
+      }
+
+      const base_air_pct = parseFloat(document.getElementById("base_air_pct").value) || 2.5;
+      const bw_factor = parseFloat(document.getElementById("bw_factor").value) || 0.23;
+      const cal_factor = parseFloat(document.getElementById("cal_factor").value) || 0.52;
+      const minPasteMargin = workability === "flowable" ? 6.0 : (workability === "dry_pack" ? -1.5 : 1.5);
+
+      // Build candidate state from genome vector
+      function buildStateFromGenome(g) {
+        // 1. Allocate CM vs Aggregate ratio (total CM between 25% and 95%)
+        let cmTotalShare = aggIds.length === 0 ? 100 : (25 + g.cmShare * 65);
+        let aggTotalShare = 100 - cmTotalShare;
+
+        let dryRows = [];
+        // Distribute CM weights
+        let rawCm = cmIds.map((id, i) => Math.max(0.05, g.cmWeights[i]));
+        let sumCm = rawCm.reduce((a, b) => a + b, 0);
+        cmIds.forEach((id, i) => {
+          let pct = (rawCm[i] / sumCm) * cmTotalShare;
+          pct = Math.min(getMaxDryCap(id), pct);
+          let info = DRY_MATERIALS_DB[id];
+          dryRows.push({ matType: info.type, id, pct, sg: info.sg, abs: info.absorption, d50: info.d50, crush: info.crush });
+        });
+
+        // Distribute Aggregate weights
+        if (aggIds.length > 0) {
+          let rawAgg = aggIds.map((id, i) => Math.max(0.02, g.aggWeights[i]));
+          let sumAgg = rawAgg.reduce((a, b) => a + b, 0);
+          aggIds.forEach((id, i) => {
+            let pct = (rawAgg[i] / sumAgg) * aggTotalShare;
+            let info = DRY_MATERIALS_DB[id];
+            dryRows.push({ matType: info.type, id, pct, sg: info.sg, abs: info.absorption, d50: info.d50, crush: info.crush });
+          });
+        }
+
+        // Normalize dryRows cleanly to 100%
+        let currentTot = dryRows.reduce((a, b) => a + b.pct, 0);
+        dryRows.forEach(r => r.pct = (r.pct / currentTot) * 100.0);
+
+        // 2. Fibers
+        let fibers = selectedFiberIds.map((id, i) => {
+          let info = FIBERS_DB[id];
+          let maxDose = info.unit === "lbs_yd3" ? 15 : 2.0;
+          let dose = g.fiberDoses[i] * maxDose;
+          return { fiberType: info.type, id, dose, unit: info.default_unit, sg: info.sg };
+        });
+
+        // 3. Admixtures
+        let admixtures = selectedAdmIds.map((id, i) => {
+          let info = ADMIXTURES_DB[id];
+          let maxDose = info.type === "air_entrainer" ? 3.5 : (info.default_unit === "pct_cwt" ? 8.0 : 14.0);
+          let dose = g.admDoses[i] * maxDose;
+          return { admType: info.type, id, dose, unit: info.default_unit, sg: info.sg, solids: info.solids };
+        });
+
+        return {
+          gross_wcm: 0.20 + g.wcm * 0.45, // Range 0.20 to 0.65
+          base_air_pct,
+          bw_factor,
+          cal_factor,
+          dryRows,
+          fibers,
+          admixtures
+        };
+      }
+
+      // Loss / Objective Function
+      function scoreGenome(g) {
+        const st = buildStateFromGenome(g);
+        const res = evaluateMixDesign(st);
+        if (!res) return 1e9;
+
+        const psiErr = (res.predicted_psi - targetPsi) / Math.max(500, targetPsi);
+        const densErr = (res.cured_dry_density - targetDensity) / Math.max(20, targetDensity);
+
+        let loss = 0;
+        if (priority === "balanced") {
+          loss = (psiErr * psiErr * 12.0) + (densErr * densErr * 15.0);
+        } else if (priority === "min_weight") {
+          // Heavy penalty if below target PSI, reward lower density
+          let underStrength = res.predicted_psi < targetPsi ? Math.pow(psiErr, 2) * 30.0 : Math.abs(psiErr) * 0.5;
+          loss = underStrength + (res.cured_dry_density / 100.0) * 2.5;
+        } else if (priority === "max_strength") {
+          // Heavy penalty if above target density, reward higher PSI
+          let overWeight = res.cured_dry_density > targetDensity ? Math.pow(densErr, 2) * 30.0 : Math.abs(densErr) * 0.5;
+          loss = overWeight - (res.predicted_psi / 10000.0) * 2.5;
+        } else if (priority === "high_packing") {
+          loss = (psiErr * psiErr * 6.0) + (densErr * densErr * 6.0) - (res.packResults.maxPacking * 4.0);
+        }
+
+        // Workability / paste margin constraint
+        if (res.packResults.excessPastePct < minPasteMargin) {
+          loss += Math.pow(minPasteMargin - res.packResults.excessPastePct, 2) * 0.15;
+        }
+
+        // Require PCE superplasticizer if w/cm is very low (< 0.30)
+        if (st.gross_wcm < 0.30 && res.k_dispersion < 1.05) {
+          loss += (0.30 - st.gross_wcm) * 15.0;
+        }
+
+        return loss;
+      }
+
+      function randomGenome() {
+        return {
+          wcm: Math.random(),
+          cmShare: Math.random(),
+          cmWeights: cmIds.map(() => Math.random()),
+          aggWeights: aggIds.map(() => Math.random()),
+          fiberDoses: selectedFiberIds.map(() => Math.random()),
+          admDoses: selectedAdmIds.map(() => Math.random())
+        };
+      }
+
+      function mutateGenome(g, step) {
+        const clamp = v => Math.max(0, Math.min(1, v));
+        const jit = v => clamp(v + (Math.random() - 0.5) * step);
+        return {
+          wcm: jit(g.wcm),
+          cmShare: jit(g.cmShare),
+          cmWeights: g.cmWeights.map(jit),
+          aggWeights: g.aggWeights.map(jit),
+          fiberDoses: g.fiberDoses.map(jit),
+          admDoses: g.admDoses.map(jit)
+        };
+      }
+
+      // Multi-start Hill Climbing Optimizer (~3,200 evaluations)
+      let bestGenome = randomGenome();
+      let bestLoss = scoreGenome(bestGenome);
+
+      for (let restart = 0; restart < 16; restart++) {
+        let current = randomGenome();
+        let currentLoss = scoreGenome(current);
+
+        for (let iter = 0; iter < 200; iter++) {
+          let stepSize = 0.35 * (1 - iter / 210) + 0.02;
+          let candidate = mutateGenome(current, stepSize);
+          let candLoss = scoreGenome(candidate);
+          if (candLoss < currentLoss) {
+            current = candidate;
+            currentLoss = candLoss;
+            if (candLoss < bestLoss) {
+              bestLoss = candLoss;
+              bestGenome = candidate;
+            }
+          }
+        }
+      }
+
+      // Apply best solution to UI state
+      const winningState = buildStateFromGenome(bestGenome);
+      document.getElementById("w_cm").value = winningState.gross_wcm.toFixed(3);
+
+      dryBlendRows = winningState.dryRows.map(r => ({
+        ...r,
+        pct: parseFloat(r.pct.toFixed(2))
+      }));
+      // Ensure exact 100.00% sum after rounding
+      let roundDiff = 100.0 - dryBlendRows.reduce((a, b) => a + b.pct, 0);
+      if (dryBlendRows.length > 0) {
+        dryBlendRows[0].pct = parseFloat(Math.max(0.1, dryBlendRows[0].pct + roundDiff).toFixed(2));
+      }
+
+      fiberRows = winningState.fibers.map(f => ({
+        ...f,
+        dose: parseFloat(f.dose.toFixed(2))
+      }));
+
+      admixtureRows = winningState.admixtures.map(a => ({
+        ...a,
+        dose: parseFloat(a.dose.toFixed(2))
+      }));
+
+      renderDryTable();
+      renderFiberTable();
+      renderAdmTable();
+
+      const finalRes = evaluateMixDesign({
+        gross_wcm: parseFloat(document.getElementById("w_cm").value),
+        base_air_pct,
+        bw_factor,
+        cal_factor,
+        dryRows: dryBlendRows,
+        fibers: fiberRows,
+        admixtures: admixtureRows
+      });
+
+      const psiDiff = Math.abs(finalRes.predicted_psi - targetPsi) / targetPsi;
+      const densDiff = Math.abs(finalRes.cured_dry_density - targetDensity) / targetDensity;
+
+      if (psiDiff < 0.08 && densDiff < 0.08) {
+        statusBox.className = "text-xs p-3 rounded-lg border bg-emerald-950/60 border-emerald-500/50 text-emerald-200";
+        statusBox.innerHTML = `<strong>Match Found!</strong> Generated a mix hitting <strong>${Math.round(finalRes.predicted_psi).toLocaleString()} PSI</strong> and <strong>${finalRes.cured_dry_density.toFixed(1)} lb/ft&sup3;</strong> cured density at <strong>w/cm = ${document.getElementById("w_cm").value}</strong>.`;
+      } else {
+        statusBox.className = "text-xs p-3 rounded-lg border bg-amber-950/60 border-amber-500/50 text-amber-200";
+        statusBox.innerHTML = `<strong>Closest Physical Compromise Loaded:</strong> Achieved <strong>${Math.round(finalRes.predicted_psi).toLocaleString()} PSI</strong> and <strong>${finalRes.cured_dry_density.toFixed(1)} lb/ft&sup3;</strong>. (Tip: If your target density is very low, ensure lightweight microspheres like 3M Glass Bubbles or Poraver are checked in your available materials.)`;
+      }
+      statusBox.classList.remove("hidden");
     }
 
     // Initialize UI on load
